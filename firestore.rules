@@ -1,8 +1,9 @@
 rules_version = '2';
 
 // Claude Usage Tracker — paste this into Firebase console → Firestore Database → Rules → Publish.
-// Only people whose email is on the team list (the "members" collection) can read or log usage.
-// Admins (listed below, must match ADMINS in index.html) manage the team list.
+// Only people whose email is on the team list (the "members" collection) can read or enter data.
+// Each person may ENTER their own values once; only admins (listed below, must match ADMINS in
+// index.html) may change or clear values afterwards, and manage the team list.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -21,6 +22,29 @@ service cloud.firestore {
       return signedIn()
         && (isAdmin() || exists(/databases/$(database)/documents/members/$(myEmail())));
     }
+    // Each person may enter only their own row; admins may enter any row.
+    function ownsRow(memberEmail) {
+      return memberEmail == myEmail() || isAdmin();
+    }
+    function onTeam(memberEmail) {
+      return exists(/databases/$(database)/documents/members/$(memberEmail));
+    }
+    function validEntry() {
+      return request.resource.data.keys().hasOnly(['used', 'at', 'by'])
+        && request.resource.data.used is int
+        && request.resource.data.used >= 0
+        && request.resource.data.used <= 100
+        && request.resource.data.at == request.time
+        && request.resource.data.by == myEmail();
+    }
+    function validLimit() {
+      return request.resource.data.keys().hasOnly(['day', 'time', 'at', 'by'])
+        && request.resource.data.day in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        && request.resource.data.time is string
+        && request.resource.data.time.size() <= 5
+        && request.resource.data.at == request.time
+        && request.resource.data.by == myEmail();
+    }
 
     // Team list: one document per account, id = lowercase email, body = { order: number }.
     match /members/{memberEmail} {
@@ -31,24 +55,20 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Each person may change only their own row; admins may change any row.
-    function ownsRow(memberEmail) {
-      return memberEmail == myEmail() || isAdmin();
-    }
-
     // Daily usage: days/{YYYY-MM-DD}/entries/{member email} = { used: 0-100, at, by }.
     match /days/{day}/entries/{memberEmail} {
       allow read: if isMember();
-      allow create, update: if isMember()
-        && ownsRow(memberEmail)
-        && exists(/databases/$(database)/documents/members/$(memberEmail))
-        && request.resource.data.keys().hasOnly(['used', 'at', 'by'])
-        && request.resource.data.used is int
-        && request.resource.data.used >= 0
-        && request.resource.data.used <= 100
-        && request.resource.data.at == request.time
-        && request.resource.data.by == myEmail();
-      allow delete: if isMember() && ownsRow(memberEmail);
+      allow create: if isMember() && ownsRow(memberEmail) && onTeam(memberEmail) && validEntry();
+      allow update: if isAdmin() && onTeam(memberEmail) && validEntry();
+      allow delete: if isAdmin();
+    }
+
+    // Weekly limit reset day: limits/{member email} = { day: Mon-Sun, time: "HH:MM" or "", at, by }.
+    match /limits/{memberEmail} {
+      allow read: if isMember();
+      allow create: if isMember() && ownsRow(memberEmail) && onTeam(memberEmail) && validLimit();
+      allow update: if isAdmin() && onTeam(memberEmail) && validLimit();
+      allow delete: if isAdmin();
     }
 
     // Everything else is closed.
