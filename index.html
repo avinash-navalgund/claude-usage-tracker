@@ -45,7 +45,7 @@ body{min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.5 var(--
 .box{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #whoBox{font-size:14px;font-weight:600;padding-top:6px}
 input,select,textarea,button{font:inherit;color:var(--ink)}
-input[type=number],input[type=text],input[type=email],input[type=password],input[type=time],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:42px}
+input[type=number],input[type=text],input[type=email],input[type=password],input[type=time],input[type=date],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:42px}
 input[type=number]{width:96px;font-variant-numeric:tabular-nums}
 input:disabled,select:disabled{background:var(--soft);color:var(--ink);opacity:1;cursor:not-allowed}
 textarea{width:100%;min-height:110px;resize:vertical}
@@ -86,7 +86,8 @@ td.act{display:flex;gap:8px;align-items:center}
 .pbody{display:flex;gap:14px;align-items:center}
 .week{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;min-width:0}
 .dcell{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
-.dlabel{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.dlabel{display:flex;flex-direction:column;align-items:center;line-height:1.15;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.dlabel b{font-weight:700}
 .dlabel.today{color:var(--accent);font-weight:800}
 .dval{width:100%;min-height:38px;display:grid;place-items:center;border-radius:9px;background:var(--soft);border:1px solid var(--line);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
 .dval.future{background:transparent;border-style:dashed}
@@ -98,6 +99,30 @@ td.act{display:flex;gap:8px;align-items:center}
 .over{font-size:11px;color:var(--bad);font-weight:700}
 .pfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px}
 .pfoot .used{font-size:13px;color:var(--muted)}
+
+/* Dashboard */
+.dash-top{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.bigring-box{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
+.ring.big{width:150px;height:150px}
+.ring.big > div{width:118px;height:118px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.ring.big b{font-size:32px;font-weight:800}
+.ring.big span{font-size:12px;color:var(--muted);font-weight:600}
+.dash-tiles{flex:1;min-width:240px}
+.box.small{font-size:14px;font-weight:700;padding-top:6px}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-left:8px}
+.rings{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.rcard{border:1px solid var(--line);border-radius:14px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;background:var(--surface)}
+.rcard.mine{border:2px solid var(--accent)}
+.rcard .ring{width:96px;height:96px}
+.rcard .ring > div{width:74px;height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.rcard .ring b{font-size:19px;font-weight:800}
+.rcard .ring span{font-size:10px;color:var(--muted);font-weight:600}
+.rname{font-size:13px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rsub{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bars{display:flex;gap:4px;align-items:flex-end;height:26px}
+.bars i{width:12px;border-radius:3px 3px 0 0;background:#c9d6f5;display:block}
+.bars i.empty{background:#eef1f6;height:3px!important}
 
 /* Team chips */
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -134,7 +159,9 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
     </div>
     <nav class="nav" id="nav" hidden aria-label="Sections">
       <button type="button" data-view="today" aria-current="page">This week</button>
+      <button type="button" data-view="dashboard">Dashboard</button>
       <button type="button" data-view="limits">Weekly limit</button>
+      <button type="button" data-view="billing" id="billingNav" hidden>Billing</button>
       <button type="button" data-view="team">Team</button>
       <button type="button" class="small" id="signOutBtn">Sign out</button>
     </nav>
@@ -189,6 +216,39 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
     </section>
   </div>
 
+  <!-- Dashboard -->
+  <div class="view" id="view-dashboard" hidden>
+    <section class="card">
+      <div class="card-head">
+        <h2 id="dashTitle">Team this week</h2>
+        <div class="row">
+          <button class="btn ghost" id="dashPrev" type="button" aria-label="Previous week">‹ Previous</button>
+          <button class="btn ghost" id="dashNext" type="button" aria-label="Next week">Next ›</button>
+        </div>
+      </div>
+      <div class="dash-top">
+        <div class="bigring-box">
+          <div class="ring big" id="teamRing"><div><b id="teamUsed">–</b><span>used</span></div></div>
+          <span class="glabel">Team average, accounts that logged</span>
+        </div>
+        <div class="grid dash-tiles">
+          <div class="field"><span>Logged this week</span><div class="box" id="dLogged">–</div></div>
+          <div class="field"><span>Average left for Sat</span><div class="box" id="dLeft">–</div></div>
+          <div class="field"><span>Most left</span><div class="box small" id="dMost">–</div></div>
+          <div class="field"><span>Most used</span><div class="box small" id="dLeast">–</div></div>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-head">
+        <h2>Each person's consumption</h2>
+        <div class="legend"><i style="background:var(--good)"></i>under 50%<i style="background:var(--warn)"></i>50–80%<i style="background:var(--bad)"></i>over 80%<i style="background:#d7dde8"></i>not logged</div>
+      </div>
+      <p class="muted">Each ring shows how much of the weekly limit that account used, Monday to Friday. Accounts with the most left come first.</p>
+      <div class="rings" id="dashRings"></div>
+    </section>
+  </div>
+
   <!-- Weekly limit -->
   <div class="view" id="view-limits" hidden>
     <section class="card">
@@ -198,6 +258,20 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
         <table>
           <thead><tr><th>Account</th><th>Resets every</th><th>Time</th><th>Next reset</th><th></th></tr></thead>
           <tbody id="limitsBody"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Billing (admin only) -->
+  <div class="view" id="view-billing" hidden>
+    <section class="card">
+      <h2>Billing</h2>
+      <p class="muted">Enter each account's invoice date, plus the plan or amount if you like. The next invoice is worked out monthly from that date, soonest first. Only you can see this tab.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Account</th><th>Invoice date</th><th>Plan / amount</th><th>Next invoice</th><th></th></tr></thead>
+          <tbody id="billingBody"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
         </table>
       </div>
     </section>
@@ -250,7 +324,7 @@ const firebaseConfig = {
 const ADMINS = ["avinash@classrootsedu.com"];
 
 const $ = id => document.getElementById(id);
-const S = { members: [], days: {}, limits: {}, email: '', isAdmin: false, view: 'today', weekOffset: 0 };
+const S = { members: [], days: {}, limits: {}, billing: {}, email: '', isAdmin: false, view: 'today', weekOffset: 0 };
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 let limitsBuiltFor = '';
 const TODAY = ymd(new Date());
@@ -287,8 +361,8 @@ function validEmail(s) { return /^[^\s@\/]+@[^\s@\/]+\.[^\s@\/]+$/.test(s); }
 function show(view) {
   $('signinView').hidden = view !== 'signin';
   $('nav').hidden = view === 'signin' || view === 'none';
-  ['today', 'limits', 'team'].forEach(v => { $('view-' + v).hidden = view !== v; });
-  if (['today', 'limits', 'team'].includes(view)) {
+  ['today', 'dashboard', 'limits', 'billing', 'team'].forEach(v => { $('view-' + v).hidden = view !== v; });
+  if (['today', 'dashboard', 'limits', 'billing', 'team'].includes(view)) {
     S.view = view;
     document.querySelectorAll('#nav [data-view]').forEach(b => {
       if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -347,7 +421,9 @@ function buildCard(m) {
     // People fill their own empty days (today or earlier) once; the admin can change any day.
     const canEdit = !future && (S.isAdmin || (mine && u === null));
     const cell = el('div', { className: 'dcell' }, [
-      el('span', { className: 'dlabel' + (d === TODAY ? ' today' : ''), text: fmt(d, { weekday: 'short' }) + ' ' + Number(d.slice(8)) })
+      el('span', { className: 'dlabel' + (d === TODAY ? ' today' : '') }, [
+        el('b', { text: fmt(d, { weekday: 'short' }) }), el('span', { text: String(Number(d.slice(8))) })
+      ])
     ]);
     if (canEdit) {
       const inp = el('input', { type: 'number', min: 0, max: 100, step: 1, inputMode: 'numeric', placeholder: '%',
@@ -498,7 +574,109 @@ function saveLimit(id, day, time, btn, status) {
     .finally(() => { btn.disabled = false; limitsBuiltFor = ''; renderLimits(); });
 }
 
-function renderAll() { renderStats(); renderToday(); renderLimits(); renderChips(); }
+// Colour for "how much is used".
+function usedTone(u) { return u <= 50 ? 'var(--good)' : u <= 80 ? 'var(--warn)' : 'var(--bad)'; }
+function ringFill(ring, pct, color) {
+  ring.style.background = 'conic-gradient(' + color + ' ' + Math.min(100, pct) * 3.6 + 'deg, #e9edf5 0)';
+}
+
+function renderDashboard() {
+  const { work, sat } = weekParts();
+  $('dashTitle').textContent = (S.weekOffset === 0 ? 'Team this week' : S.weekOffset === -1 ? 'Team last week' : 'Team') + ': '
+    + fmt(work[0], { day: 'numeric', month: 'short' }) + ' – ' + fmt(sat, { day: 'numeric', month: 'short' });
+  $('dashNext').disabled = S.weekOffset >= 0;
+  const rows = S.members.map(m => ({ m, w: weekUsed(m.id) }));
+  const logged = rows.filter(r => r.w.count > 0);
+  $('dLogged').textContent = logged.length + ' / ' + rows.length;
+  if (logged.length) {
+    const avg = Math.round(logged.reduce((a, r) => a + r.w.total, 0) / logged.length);
+    $('teamUsed').textContent = avg + '%';
+    ringFill($('teamRing'), avg, usedTone(avg));
+    $('dLeft').textContent = Math.max(0, 100 - avg) + '%';
+    const byLeft = [...logged].sort((a, b) => a.w.total - b.w.total);
+    $('dMost').textContent = byLeft[0].m.id + ' · ' + Math.max(0, 100 - byLeft[0].w.total) + '% left';
+    const top = byLeft[byLeft.length - 1];
+    $('dLeast').textContent = top.m.id + ' · ' + top.w.total + '% used';
+  } else {
+    $('teamUsed').textContent = '–'; ringFill($('teamRing'), 0, '#d7dde8');
+    $('dLeft').textContent = '–'; $('dMost').textContent = '–'; $('dLeast').textContent = '–';
+  }
+  // Most left first; accounts that haven't logged go last.
+  const ordered = [...rows].sort((a, b) => (a.w.count ? a.w.total : 999) - (b.w.count ? b.w.total : 999) || a.m.order - b.m.order);
+  $('dashRings').replaceChildren(...ordered.map(({ m, w }) => {
+    const ring = el('div', { className: 'ring' }, [el('div', null, [el('b', { text: w.count ? w.total + '%' : '–' }), el('span', { text: 'used' })])]);
+    ringFill(ring, w.count ? w.total : 0, w.count ? usedTone(w.total) : '#d7dde8');
+    const vals = work.map(d => used(d, m.id));
+    const bars = el('div', { className: 'bars', title: 'Mon to Fri' }, vals.map((v, i) => {
+      const b = el('i', { className: v === null ? 'empty' : '', title: fmt(work[i], { weekday: 'short' }) + ': ' + (v === null ? 'not logged' : v + '%') });
+      if (v !== null) b.style.height = Math.max(3, Math.round(v / 100 * 26)) + 'px';
+      return b;
+    }));
+    return el('div', { className: 'rcard' + (m.id === S.email ? ' mine' : '') }, [
+      ring,
+      el('span', { className: 'rname', text: m.id, title: m.id }),
+      el('span', { className: 'rsub', text: w.count ? Math.max(0, 100 - w.total) + '% left for Sat' : 'Not logged yet' }),
+      bars
+    ]);
+  }));
+}
+
+// Next monthly invoice from an invoice date (same day each month, clipped to short months).
+function nextInvoice(dateStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) return null;
+  const day = Number(dateStr.slice(8));
+  const t = new Date(); const today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  const start = new Date(dateStr + 'T00:00:00');
+  for (let k = 0; k < 24; k++) {
+    const y = today.getFullYear(), mo = today.getMonth() + k;
+    const last = new Date(y, mo + 1, 0).getDate();
+    const cand = new Date(y, mo, Math.min(day, last));
+    if (cand >= today && cand >= start) return { date: cand, days: Math.round((cand - today) / 86400000) };
+  }
+  return null;
+}
+let billingBuiltFor = '';
+function renderBilling() {
+  if (!S.isAdmin) return;
+  const body = $('billingBody');
+  if (!S.members.length) { body.replaceChildren(el('tr', null, [el('td', { colSpan: 5, className: 'empty', text: 'No accounts yet.' })])); return; }
+  const sorted = [...S.members].sort((a, b) => {
+    const na = nextInvoice(S.billing[a.id] && S.billing[a.id].date), nb = nextInvoice(S.billing[b.id] && S.billing[b.id].date);
+    return (na ? na.days : 9999) - (nb ? nb.days : 9999) || a.order - b.order;
+  });
+  const key = sorted.map(m => m.id + ':' + JSON.stringify(S.billing[m.id] || null)).join(',');
+  if (key === billingBuiltFor || body.contains(document.activeElement)) return;
+  billingBuiltFor = key;
+  body.replaceChildren(...sorted.map(m => {
+    const b = S.billing[m.id] || {};
+    const date = el('input', { type: 'date', 'aria-label': 'Invoice date for ' + m.id });
+    date.value = b.date || '';
+    const note = el('input', { type: 'text', maxLength: 80, placeholder: 'e.g. Max plan, $200', 'aria-label': 'Plan or amount for ' + m.id });
+    note.value = b.note || '';
+    const n = nextInvoice(b.date);
+    const nextText = n ? (n.days === 0 ? 'Today' : n.days === 1 ? 'Tomorrow' : 'In ' + n.days + ' days') + ' · ' + n.date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '–';
+    const btn = el('button', { type: 'button', className: 'btn small', text: 'Save' });
+    const status = el('span', { className: 'saved' });
+    btn.addEventListener('click', () => saveBilling(m.id, date.value, note.value, btn, status));
+    return el('tr', null, [
+      el('td', { className: 'name', text: m.id, title: m.id }),
+      el('td', null, [date]),
+      el('td', null, [note]),
+      el('td', { text: nextText }),
+      el('td', { className: 'act' }, [btn, status])
+    ]);
+  }));
+}
+function saveBilling(id, date, note, btn, status) {
+  const ref = doc(db, 'billing', id);
+  btn.disabled = true; status.textContent = 'Saving…';
+  (date ? setDoc(ref, { date, note: (note || '').trim().slice(0, 80), at: serverTimestamp(), by: S.email }) : deleteDoc(ref))
+    .then(() => { notice(''); status.textContent = 'Saved'; })
+    .catch(() => { status.textContent = ''; notice('Could not save the billing details. Check your connection and try again.'); })
+    .finally(() => { btn.disabled = false; billingBuiltFor = ''; renderBilling(); });
+}
+
+function renderAll() { renderStats(); renderToday(); renderDashboard(); renderLimits(); renderBilling(); renderChips(); }
 
 // ---------- writes ----------
 // Save every day in this person's row that was filled in or changed.
@@ -573,8 +751,14 @@ function removeMember(id) {
 }
 
 // ---------- CSV ----------
-$('prevWeek').addEventListener('click', () => { S.weekOffset--; syncDayListeners(); renderToday(); renderStats(); });
-$('nextWeek').addEventListener('click', () => { if (S.weekOffset < 0) { S.weekOffset++; syncDayListeners(); renderToday(); renderStats(); } });
+function changeWeek(delta) {
+  if (delta > 0 && S.weekOffset >= 0) return;
+  S.weekOffset += delta; syncDayListeners(); renderToday(); renderStats(); renderDashboard();
+}
+$('prevWeek').addEventListener('click', () => changeWeek(-1));
+$('dashPrev').addEventListener('click', () => changeWeek(-1));
+$('dashNext').addEventListener('click', () => changeWeek(1));
+$('nextWeek').addEventListener('click', () => changeWeek(1));
 $('exportBtn').addEventListener('click', () => {
   const { work } = weekParts();
   const rows = [['account', ...work.map(d => d + ' (' + fmt(d, { weekday: 'short' }) + ')'), 'total_used', 'left_over']];
@@ -633,15 +817,15 @@ function syncDayListeners() {
       const map = {};
       snap.docs.forEach(d => { const v = d.data(); if (typeof v.used === 'number') map[d.id] = v.used; });
       S.days[day] = map;
-      renderStats(); renderToday();
+      renderStats(); renderToday(); renderDashboard();
     }, () => {});
   });
 }
 
 onAuthStateChanged(auth, async user => {
   stopListeners();
-  S.members = []; S.days = {}; S.limits = {}; builtFor = ''; limitsBuiltFor = '';
-  if (!user) { show('signin'); return; }
+  S.members = []; S.days = {}; S.limits = {}; S.billing = {}; builtFor = ''; limitsBuiltFor = ''; billingBuiltFor = '';
+  if (!user) { $('billingNav').hidden = true; show('signin'); return; }
 
   if (!user.emailVerified) {
     show('signin');
@@ -654,6 +838,8 @@ onAuthStateChanged(auth, async user => {
   S.email = normEmail(user.email);
   S.isAdmin = ADMINS.map(normEmail).includes(S.email);
   $('whoBox').textContent = S.email;
+  $('billingNav').hidden = !S.isAdmin;
+  if (!S.isAdmin && S.view === 'billing') S.view = 'today';
   notice('');
   show(S.view || 'today');
   renderAll();
@@ -683,6 +869,15 @@ onAuthStateChanged(auth, async user => {
     S.limits = map;
     renderLimits();
   }, () => {}));
+
+  if (S.isAdmin) {
+    unsubs.push(onSnapshot(collection(db, 'billing'), snap => {
+      const map = {};
+      snap.docs.forEach(d => { const v = d.data(); map[d.id] = { date: String(v.date || ''), note: String(v.note || '') }; });
+      S.billing = map;
+      renderBilling();
+    }, () => {}));
+  }
 
   syncDayListeners();
 });

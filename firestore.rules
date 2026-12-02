@@ -71,6 +71,19 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Billing: billing/{member email} = { date: "YYYY-MM-DD", note: text, at, by }. Admins only.
+    match /billing/{memberEmail} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin() && onTeam(memberEmail)
+        && request.resource.data.keys().hasOnly(['date', 'note', 'at', 'by'])
+        && request.resource.data.date is string
+        && request.resource.data.date.size() == 10
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 80
+        && request.resource.data.at == request.time
+        && request.resource.data.by == myEmail();
+    }
+
     // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;
