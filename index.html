@@ -101,6 +101,10 @@ td.act{display:flex;gap:8px;align-items:center}
 .pfoot .used{font-size:13px;color:var(--muted)}
 .footinfo{display:flex;flex-direction:column;gap:2px;min-width:0}
 .pfoot .reset{font-size:12px;color:var(--muted);opacity:.85}
+.minis{display:flex;gap:12px;margin-top:4px;flex-wrap:wrap}
+.mini{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--muted)}
+.mring{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none}
+.mring > div{width:26px;height:26px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-size:9.5px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
 
 /* Dashboard */
 .dash-top{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
@@ -326,7 +330,7 @@ const firebaseConfig = {
 const ADMINS = ["avinash@classrootsedu.com"];
 
 const $ = id => document.getElementById(id);
-const S = { members: [], days: {}, limits: {}, billing: {}, email: '', isAdmin: false, view: 'today', weekOffset: 0 };
+const S = { members: [], days: {}, dayAt: {}, limits: {}, billing: {}, email: '', isAdmin: false, view: 'today', weekOffset: 0 };
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 let limitsBuiltFor = '';
 const TODAY = ymd(new Date());
@@ -451,7 +455,7 @@ function buildCard(m) {
   card.appendChild(el('div', { className: 'pbody' }, [week, gauge]));
 
   const usedLine = el('span', { className: 'used', text: w.count ? 'Used this week: ' + w.total + '%' : 'Nothing logged yet' });
-  const foot = el('div', { className: 'pfoot' }, [el('div', { className: 'footinfo' }, [usedLine, el('span', { className: 'reset', text: shortResetText(S.limits[m.id]) })])]);
+  const foot = el('div', { className: 'pfoot' }, [el('div', { className: 'footinfo' }, [usedLine, el('span', { className: 'reset', text: shortResetText(S.limits[m.id]) }), resetMinis(m.id)])]);
   const right = el('div', { className: 'row' });
   const locked = !S.isAdmin && mine && !editable && w.count;
   right.appendChild(el('span', { className: 'saved' + (locked ? ' locked' : ''), text: locked ? 'Locked' : '' }));
@@ -506,31 +510,89 @@ function renderChips() {
   }));
 }
 
-// Days from today until the next reset weekday (0 = today).
-function daysUntil(dayName) {
-  const target = WEEKDAYS.indexOf(dayName);
+// ---------- reset cycles (all from this device's clock) ----------
+function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes()); }
+// The most recent reset moment at or before now (reset day + time; no time = midnight).
+function lastReset(lim, now) {
+  now = now || new Date();
+  const target = WEEKDAYS.indexOf(lim && lim.day);
   if (target < 0) return null;
-  const todayIdx = (new Date().getDay() + 6) % 7; // Mon = 0
-  return (target - todayIdx + 7) % 7;
+  const back = ((now.getDay() + 6) % 7 - target + 7) % 7;
+  const [h, mi] = String(lim.time || '00:00').split(':').map(Number);
+  let r = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back, h || 0, mi || 0);
+  if (r > now) r = addDays(r, -7);
+  return r;
 }
+function nextReset(lim) { const r = lastReset(lim); return r && addDays(r, 7); }
+// Calendar days from today until the next reset (0 = later today).
+function daysUntil(lim) {
+  const n = nextReset(lim);
+  if (!n) return null;
+  const t = new Date();
+  return Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);
+}
+function shortDate(d) { return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); }
 function nextResetText(lim) {
-  const n = daysUntil(lim && lim.day);
+  const n = daysUntil(lim);
   if (n === null) return '–';
-  const t = new Date(); const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + n);
   const when = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : 'In ' + n + ' days';
-  return when + ' · ' + d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + (lim.time ? ', ' + lim.time : '');
+  return when + ' · ' + shortDate(nextReset(lim)) + (lim.time ? ', ' + lim.time : '');
 }
 
 // One-line reset summary for the calendar cards.
 function shortResetText(lim) {
-  const n = daysUntil(lim && lim.day);
+  const n = daysUntil(lim);
   if (n === null) return 'Reset day not set';
-  const t = new Date(); const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + n);
   const at = lim.time ? ', ' + lim.time : '';
+  const last = lastReset(lim);
+  if (ymd(last) === ymd(new Date())) return 'Reset today' + at + ' · next ' + shortDate(nextReset(lim));
   if (n === 0) return 'Resets today' + at;
   if (n === 1) return 'Resets tomorrow' + at;
-  return 'Resets ' + d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + at + ' (in ' + n + ' days)';
+  return 'Resets ' + shortDate(nextReset(lim)) + at + ' (in ' + n + ' days)';
 }
+
+// When an entry counts: the time it was saved, kept inside its own day.
+// So on the reset day, a value saved before the reset time belongs to the old cycle, after it to the new one.
+function entryMoment(day, id) {
+  const start = new Date(day + 'T00:00:00').getTime();
+  const at = S.dayAt[day] && S.dayAt[day][id];
+  return Math.min(Math.max(at == null ? Date.now() : at, start), start + 864e5 - 1);
+}
+function cycleUsed(id, from, to) {
+  let total = 0, count = 0;
+  Object.keys(S.days).forEach(day => {
+    const u = used(day, id);
+    if (u === null) return;
+    const t = entryMoment(day, id);
+    if (t >= from && t < to) { total += u; count++; }
+  });
+  return { total, count };
+}
+function miniRing(c, label) {
+  const ring = el('div', { className: 'mring' }, [el('div', { text: c.count ? c.total + '%' : '–' })]);
+  ring.style.background = 'conic-gradient(' + (c.count ? usedTone(c.total) : '#d7dde8') + ' ' + (c.count ? Math.min(100, c.total) : 0) * 3.6 + 'deg, #e9edf5 0)';
+  return el('div', { className: 'mini', title: label + ': ' + (c.count ? c.total + '% used' : 'nothing logged') }, [ring, el('span', { text: label })]);
+}
+// Before / since-reset rings, shown once this week's reset time has passed.
+function resetMinis(id) {
+  const r = lastReset(S.limits[id]);
+  if (S.weekOffset !== 0 || !r || r < new Date(weekDays(0)[0] + 'T00:00:00')) return null;
+  const prev = cycleUsed(id, addDays(r, -7).getTime(), r.getTime());
+  const cur = cycleUsed(id, r.getTime(), Infinity);
+  return el('div', { className: 'minis' }, [miniRing(prev, 'Before reset'), miniRing(cur, 'Since reset')]);
+}
+
+// Re-check the clock every 30 s: redraw when someone's reset time passes, reload on a new day.
+let clockSig = '';
+setInterval(() => {
+  if (ymd(new Date()) !== TODAY) {
+    const busy = [...document.querySelectorAll('#calBody [data-id]')].some(rowIsDirty);
+    if (!busy) location.reload();
+    return;
+  }
+  const sig = S.members.map(m => { const r = lastReset(S.limits[m.id]); return r ? r.getTime() : ''; }).join(',');
+  if (sig !== clockSig) { clockSig = sig; renderToday(); limitsBuiltFor = ''; renderLimits(); }
+}, 30000);
 
 function renderLimits() {
   const body = $('limitsBody');
@@ -541,7 +603,7 @@ function renderLimits() {
   }
   // Soonest reset first; accounts without a reset day go last.
   const sorted = [...S.members].sort((a, b) => {
-    const da = daysUntil(S.limits[a.id] && S.limits[a.id].day), dbb = daysUntil(S.limits[b.id] && S.limits[b.id].day);
+    const da = daysUntil(S.limits[a.id]), dbb = daysUntil(S.limits[b.id]);
     return (da === null ? 99 : da) - (dbb === null ? 99 : dbb) || (a.order - b.order);
   });
   const key = sorted.map(m => m.id + ':' + JSON.stringify(S.limits[m.id] || null)).join(',');
@@ -823,14 +885,22 @@ function stopListeners() {
 }
 // Listen to today plus the Monday–Saturday week being viewed; drop the rest.
 function syncDayListeners() {
-  const wanted = new Set([TODAY, ...weekDays(S.weekOffset)]);
+  // The viewed week, plus the last 14 days so the before/after-reset rings have both cycles.
+  const t = new Date();
+  const recent = Array.from({ length: 15 }, (_, i) => ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - i)));
+  const wanted = new Set([...recent, ...weekDays(S.weekOffset)]);
   Object.keys(dayUnsubs).forEach(d => { if (!wanted.has(d)) { dayUnsubs[d](); delete dayUnsubs[d]; } });
   wanted.forEach(day => {
     if (dayUnsubs[day]) return;
     dayUnsubs[day] = onSnapshot(collection(db, 'days', day, 'entries'), snap => {
-      const map = {};
-      snap.docs.forEach(d => { const v = d.data(); if (typeof v.used === 'number') map[d.id] = v.used; });
-      S.days[day] = map;
+      const map = {}, at = {};
+      snap.docs.forEach(d => {
+        const v = d.data();
+        if (typeof v.used !== 'number') return;
+        map[d.id] = v.used;
+        at[d.id] = v.at && v.at.toMillis ? v.at.toMillis() : null;
+      });
+      S.days[day] = map; S.dayAt[day] = at;
       renderStats(); renderToday(); renderDashboard();
     }, () => {});
   });
@@ -838,7 +908,7 @@ function syncDayListeners() {
 
 onAuthStateChanged(auth, async user => {
   stopListeners();
-  S.members = []; S.days = {}; S.limits = {}; S.billing = {}; builtFor = ''; limitsBuiltFor = ''; billingBuiltFor = '';
+  S.members = []; S.days = {}; S.dayAt = {}; S.limits = {}; S.billing = {}; builtFor = ''; limitsBuiltFor = ''; billingBuiltFor = '';
   if (!user) { $('billingNav').hidden = true; show('signin'); return; }
 
   if (!user.emailVerified) {
