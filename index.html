@@ -7,109 +7,113 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
-/* Same look as the Aditya Harmony ledger: dark multi-colour backdrop, green header card with pill nav, light cards with labelled fields. */
+/* Clean light theme. Layout: slim white header with segmented tabs, summary tiles,
+   then one card per person with a Mon–Fri mini calendar and a "left this week" gauge. */
 :root{
-  --ink:#1b2a27; --muted:#5f6f6b; --line:#d9e2e0; --field:#ffffff; --field-ro:#f6f8f8;
-  --card:rgba(241,245,245,.97); --head1:#1a5c45; --head2:#10342c; --head3:#24745c;
-  --accent:#1a6a50; --accent-ink:#ffffff;
-  --good:#1f9d6b; --warn:#e0931c; --bad:#e2554f;
+  --bg:#f4f6fb; --surface:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e5e9f2; --soft:#f8fafc;
+  --accent:#2563eb; --accent-soft:#e8efff; --accent-ink:#ffffff;
+  --good:#16a34a; --warn:#d97706; --bad:#dc2626;
   --font:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:light;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
-body{
-  min-height:100vh;color:var(--ink);font:15px/1.5 var(--font);
-  background:#0f1f1c;
-  background-image:
-    radial-gradient(60% 50% at 0% 0%, #0f8a55 0%, transparent 70%),
-    radial-gradient(45% 45% at 100% 20%, #1e5a8a 0%, transparent 70%),
-    radial-gradient(50% 50% at 100% 100%, #c9821c 0%, transparent 70%),
-    radial-gradient(40% 40% at 0% 100%, #b5691a 0%, transparent 70%);
-  background-attachment:fixed;
-}
-.wrap{max-width:1060px;margin:0 auto;padding-block:16px 48px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
+body{min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font)}
+.wrap{max-width:1120px;margin:0 auto;padding-block:18px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
 
 /* Header */
-.head{background:linear-gradient(120deg,var(--head1) 0%,var(--head2) 50%,var(--head3) 100%);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:22px 26px;color:#fff;display:flex;flex-direction:column;gap:18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-.brand{display:flex;align-items:center;gap:14px}
-.logo{width:64px;height:64px;border-radius:12px;background:#fff;display:grid;place-items:center;flex:none}
-.brand h1{margin:0;font-size:clamp(22px,4vw,28px);font-weight:800;letter-spacing:-.2px;text-wrap:balance}
-.nav{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px;align-self:flex-start;max-width:100%}
-.nav button{background:transparent;border:none;color:#fff;font:700 15px var(--font);padding:9px 18px;border-radius:999px;cursor:pointer}
-.nav button[aria-current="page"]{background:#fff;color:var(--head1)}
-.nav button.small{background:rgba(255,255,255,.22);font-size:13px;padding:8px 12px;border-radius:10px}
-.nav button:focus-visible{outline:3px solid #9fe3c6;outline-offset:2px}
+.head{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{width:40px;height:40px;border-radius:10px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
+.logo svg{width:30px;height:30px}
+.brand h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.2px}
+.nav{display:inline-flex;flex-wrap:wrap;gap:2px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:4px;max-width:100%}
+.nav button{background:transparent;border:none;color:var(--muted);font:600 14px var(--font);padding:8px 14px;border-radius:9px;cursor:pointer}
+.nav button:hover{color:var(--ink)}
+.nav button[aria-current="page"]{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(15,23,42,.12)}
+.nav button.small{color:var(--muted);font-size:13px}
+.nav button:focus-visible{outline:3px solid #bfd3ff;outline-offset:1px}
 
-/* Cards and fields */
-.card{background:var(--card);border-radius:20px;padding:22px 24px;display:flex;flex-direction:column;gap:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);min-width:0}
+/* Generic cards and fields */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;gap:14px;box-shadow:0 1px 2px rgba(15,23,42,.04);min-width:0}
 .card h2{margin:0;font-size:17px;font-weight:700}
 .muted{color:var(--muted);font-size:13px;margin:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px 14px}
-.field{display:flex;flex-direction:column;gap:6px;min-width:0}
-.field > span{font-size:14px;color:var(--ink)}
-.box{background:var(--field-ro);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-weight:600;font-variant-numeric:tabular-nums;min-height:44px;display:flex;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.field > span{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.box{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#whoBox{font-size:14px;font-weight:600;padding-top:6px}
 input,select,textarea,button{font:inherit;color:var(--ink)}
-input[type=number],input[type=text],input[type=email],input[type=password],input[type=time],select,textarea{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px}
-input[type=number]{width:110px;font-variant-numeric:tabular-nums}
-input:disabled,select:disabled{background:var(--field-ro);color:var(--ink);opacity:1;cursor:not-allowed;border-style:dashed}
+input[type=number],input[type=text],input[type=email],input[type=password],input[type=time],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:42px}
+input[type=number]{width:96px;font-variant-numeric:tabular-nums}
+input:disabled,select:disabled{background:var(--soft);color:var(--ink);opacity:1;cursor:not-allowed}
 textarea{width:100%;min-height:110px;resize:vertical}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #8fd6b8;outline-offset:1px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #bfd3ff;outline-offset:1px;border-color:var(--accent)}
 .btn{cursor:pointer;border:none;border-radius:10px;padding:10px 18px;font-weight:700;background:var(--accent);color:var(--accent-ink)}
-.btn:hover{filter:brightness(1.08)}
-.btn.ghost{background:#fff;color:var(--accent);border:1px solid var(--line)}
-.btn.google{background:#fff;color:var(--ink);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%}
+.btn:hover{filter:brightness(1.06)}
+.btn:disabled{opacity:.45;cursor:default;filter:none}
+.btn.small{padding:8px 16px;font-size:13px}
+.btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.btn.google{background:var(--surface);color:var(--ink);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .row > input[type=text]{flex:1;min-width:0}
 .card-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.note{background:#fff8eb;border:1px solid #f5d48a;color:#7a4d06;border-radius:12px;padding:12px 16px;font-size:14px}
+.saved{font-size:12px;color:var(--good);font-weight:700}
+.saved.locked{color:var(--muted)}
+.dash{color:#a3acbd}
 
-.note{background:#fff7e6;border:1px solid #f1cf8a;color:#6b4a0c;border-radius:14px;padding:12px 16px;font-size:14px}
-
-/* Tables */
+/* Tables (weekly limit tab) */
 .scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
-th{font-size:13px;font-weight:600;color:var(--muted);background:var(--field-ro)}
+th{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
 tbody tr:last-child td{border-bottom:none}
 tr.mine td.name{color:var(--accent);font-weight:700}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 td.name{font-weight:500;max-width:260px;overflow:hidden;text-overflow:ellipsis}
-.gauge{height:10px;min-width:110px;background:#e6ecea;border-radius:6px;overflow:hidden}
-.gauge>i{display:block;height:100%;border-radius:6px;transition:width .3s}
-.left{font-weight:700;font-variant-numeric:tabular-nums}
-.saved{font-size:12px;color:var(--good);font-weight:700;min-width:46px;display:inline-block}
-.saved.locked{color:var(--muted)}
-.btn.small{padding:7px 14px;font-size:13px}
-.btn:disabled{opacity:.45;cursor:default;filter:none}
 td.act{display:flex;gap:8px;align-items:center}
-/* Week calendar */
-table.cal th.day,table.cal td.day{text-align:center}
-table.cal th.today{color:var(--accent);font-weight:800}
-table.cal td.day input{width:72px;text-align:center;padding:8px 6px;min-height:40px}
-table.cal td.day .val{display:inline-block;min-width:52px;padding:8px 6px;border-radius:10px;background:var(--field-ro);border:1px solid var(--line);font-weight:600;font-variant-numeric:tabular-nums}
-table.cal td.day .dash{color:var(--muted)}
-table.cal th.left-col,table.cal td.left-col{background:#f1f7f4;text-align:center}
-.leftpill{display:inline-block;min-width:64px;padding:7px 10px;border-radius:999px;color:#fff;font-weight:800;font-variant-numeric:tabular-nums}
-.over{display:block;font-size:11px;color:var(--bad);font-weight:700;margin-top:2px}
-.cell{display:inline-block;min-width:46px;text-align:center;border-radius:8px;padding:3px 6px;font-variant-numeric:tabular-nums;font-size:13px;font-weight:600}
 .empty{color:var(--muted);padding:14px 12px}
+
+/* Person cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.pcard.mine{border:2px solid var(--accent);box-shadow:0 6px 18px rgba(37,99,235,.12)}
+.ptop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.pname{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.badge{flex:none;font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:3px 9px}
+.pbody{display:flex;gap:14px;align-items:center}
+.week{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;min-width:0}
+.dcell{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.dlabel{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.dlabel.today{color:var(--accent);font-weight:800}
+.dval{width:100%;min-height:38px;display:grid;place-items:center;border-radius:9px;background:var(--soft);border:1px solid var(--line);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.dval.future{background:transparent;border-style:dashed}
+.dcell input{width:100%;min-height:38px;padding:6px 2px;text-align:center;font-weight:700;font-size:14px;border-color:#c7d6fb;background:#fbfcff}
+.gaugebox{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px}
+.ring{width:78px;height:78px;border-radius:50%;display:grid;place-items:center}
+.ring > div{width:60px;height:60px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}
+.glabel{font-size:11px;color:var(--muted);font-weight:600;text-align:center}
+.over{font-size:11px;color:var(--bad);font-weight:700}
+.pfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px}
+.pfoot .used{font-size:13px;color:var(--muted)}
 
 /* Team chips */
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:5px 6px 5px 14px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:600;max-width:100%}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:5px 6px 5px 14px;background:var(--soft);border:1px solid var(--line);font-size:13px;font-weight:600;max-width:100%}
 .chip .label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chip button{background:#f1f4f3;border:none;border-radius:999px;padding:2px 9px;font-size:12px;cursor:pointer;color:var(--bad);font-weight:700}
+.chip button{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:12px;cursor:pointer;color:var(--bad);font-weight:700}
 details summary{cursor:pointer;color:var(--accent);font-weight:700}
 
 /* Sign-in */
-.signin{max-width:440px;margin:0 auto;width:100%}
+.signin{max-width:440px;margin:24px auto 0;width:100%}
 .signin form{display:flex;flex-direction:column;gap:10px}
 .or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 
-.view{display:flex;flex-direction:column;gap:20px}
-@media (prefers-reduced-motion:reduce){.gauge>i{transition:none}}
+.view{display:flex;flex-direction:column;gap:18px}
+@media (max-width:520px){.pbody{flex-direction:column;align-items:stretch}.gaugebox{flex-direction:row;justify-content:center;gap:12px}}
 </style>
 </head>
 <body>
@@ -180,13 +184,8 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
           <button class="btn ghost" id="exportBtn" type="button">Export CSV</button>
         </div>
       </div>
-      <p class="muted">Each day, enter the % of your weekly Claude limit you used that day in your own row (green), then press Save. Saved days are locked; only the admin can change them. <b>Saturday shows what's left</b>: 100% minus Monday to Friday.</p>
-      <div class="scroll">
-        <table class="cal">
-          <thead><tr id="calHead"></tr></thead>
-          <tbody id="calBody"><tr><td colspan="9" class="empty">Loading the team list…</td></tr></tbody>
-        </table>
-      </div>
+      <p class="muted">Each day, enter the % of your weekly Claude limit you used that day on your card (outlined in blue), then press Save. Saved days are locked; only the admin can change them. The ring shows <b>what's left for Saturday</b>: 100% minus Monday to Friday.</p>
+      <div class="cards" id="calBody"><p class="empty">Loading the team list…</p></div>
     </section>
   </div>
 
@@ -327,58 +326,64 @@ function renderStats() {
   } else { $('stAvg').textContent = '–'; $('stFree').textContent = '–'; }
 }
 
-// A row the person is typing in keeps its inputs; we don't redraw it until they save.
-function rowIsDirty(tr) {
-  return !!tr && [...tr.querySelectorAll('input[data-day]')].some(i => i.value !== i.dataset.orig);
+// A card the person is typing in keeps its inputs; we don't redraw it until they save.
+function rowIsDirty(card) {
+  return !!card && [...card.querySelectorAll('input[data-day]')].some(i => i.value !== i.dataset.orig);
 }
 
-function buildRow(m) {
-  const { work, sat } = weekParts();
+function buildCard(m) {
+  const { work } = weekParts();
   const mine = m.id === S.email;
-  const tr = el('tr', { 'data-id': m.id, className: mine ? 'mine' : '' });
-  tr.appendChild(el('td', { className: 'name', text: m.id, title: m.id }));
+  const card = el('article', { 'data-id': m.id, className: 'pcard' + (mine ? ' mine' : '') });
+  const top = el('div', { className: 'ptop' }, [el('span', { className: 'pname', text: m.id, title: m.id })]);
+  if (mine) top.appendChild(el('span', { className: 'badge', text: 'You' }));
+  card.appendChild(top);
+
   let editable = 0;
+  const week = el('div', { className: 'week' });
   work.forEach(d => {
     const u = used(d, m.id);
-    const td = el('td', { className: 'day' });
     const future = d > TODAY;
     // People fill their own empty days (today or earlier) once; the admin can change any day.
     const canEdit = !future && (S.isAdmin || (mine && u === null));
+    const cell = el('div', { className: 'dcell' }, [
+      el('span', { className: 'dlabel' + (d === TODAY ? ' today' : ''), text: fmt(d, { weekday: 'short' }) + ' ' + Number(d.slice(8)) })
+    ]);
     if (canEdit) {
-      const inp = el('input', { type: 'number', min: 0, max: 100, step: 1, inputMode: 'numeric',
-        'aria-label': m.id + ' ' + fmt(d, { weekday: 'long' }) + ' %' });
+      const inp = el('input', { type: 'number', min: 0, max: 100, step: 1, inputMode: 'numeric', placeholder: '%',
+        'aria-label': m.id + ' ' + fmt(d, { weekday: 'long' }) + ' percent used' });
       inp.dataset.day = d; inp.dataset.orig = u === null ? '' : String(u); inp.value = inp.dataset.orig;
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') saveRow(m.id); });
-      td.appendChild(inp); editable++;
-    } else if (u !== null) {
-      td.appendChild(el('span', { className: 'val', text: u + '%', title: mine ? 'Saved. Ask the admin to change it.' : '' }));
+      cell.appendChild(inp); editable++;
     } else {
-      td.appendChild(el('span', { className: 'dash', text: '–' }));
+      cell.appendChild(el('div', { className: 'dval' + (future ? ' future' : ''), text: u === null ? '–' : u + '%',
+        title: u !== null && mine ? 'Saved. Ask the admin to change it.' : '' }));
     }
-    tr.appendChild(td);
+    week.appendChild(cell);
   });
-  // Saturday = leftover for the week.
+
+  // Ring: what's left for Saturday.
   const w = weekUsed(m.id);
-  const leftTd = el('td', { className: 'left-col' });
-  if (w.count) {
-    const left = Math.max(0, 100 - w.total);
-    const pill = el('span', { className: 'leftpill', text: left + '%' });
-    pill.style.background = leftTone(left);
-    leftTd.appendChild(pill);
-    if (w.total > 100) leftTd.appendChild(el('span', { className: 'over', text: 'Over by ' + (w.total - 100) + '%' }));
-  } else leftTd.appendChild(el('span', { className: 'dash', text: '–' }));
-  tr.appendChild(leftTd);
-  tr.appendChild(el('td', { className: 'num', text: w.count ? w.total + '%' : '–' }));
-  const act = el('td', { className: 'act' });
+  const left = Math.max(0, 100 - w.total);
+  const ring = el('div', { className: 'ring' }, [el('div', { text: w.count ? left + '%' : '–' })]);
+  const color = w.count ? leftTone(left) : '#d7dde8';
+  ring.style.background = 'conic-gradient(' + color + ' ' + (w.count ? left : 0) * 3.6 + 'deg, #e9edf5 0)';
+  const gauge = el('div', { className: 'gaugebox' }, [ring, el('span', { className: 'glabel', text: 'Left for Sat' })]);
+  if (w.total > 100) gauge.appendChild(el('span', { className: 'over', text: 'Over by ' + (w.total - 100) + '%' }));
+  card.appendChild(el('div', { className: 'pbody' }, [week, gauge]));
+
+  const foot = el('div', { className: 'pfoot' }, [el('span', { className: 'used', text: w.count ? 'Used this week: ' + w.total + '%' : 'Nothing logged yet' })]);
+  const right = el('div', { className: 'row' });
+  const locked = !S.isAdmin && mine && !editable && w.count;
+  right.appendChild(el('span', { className: 'saved' + (locked ? ' locked' : ''), text: locked ? 'Locked' : '' }));
   if (editable) {
     const btn = el('button', { type: 'button', className: 'btn small', text: 'Save' });
     btn.addEventListener('click', () => saveRow(m.id));
-    act.appendChild(btn);
+    right.appendChild(btn);
   }
-  act.appendChild(el('span', { className: 'saved' + (!S.isAdmin && mine && !editable && w.count ? ' locked' : ''),
-    text: !S.isAdmin && mine && !editable && w.count ? 'Locked' : '' }));
-  tr.appendChild(act);
-  return tr;
+  foot.appendChild(right);
+  card.appendChild(foot);
+  return card;
 }
 
 function renderToday() {
@@ -386,29 +391,23 @@ function renderToday() {
   $('weekTitle').textContent = (S.weekOffset === 0 ? 'This week' : S.weekOffset === -1 ? 'Last week' : 'Week') + ': '
     + fmt(work[0], { day: 'numeric', month: 'short' }) + ' – ' + fmt(sat, { day: 'numeric', month: 'short', year: 'numeric' });
   $('nextWeek').disabled = S.weekOffset >= 0;
-  $('calHead').replaceChildren(
-    el('th', { text: 'Account' }),
-    ...work.map(d => el('th', { className: 'day' + (d === TODAY ? ' today' : ''), text: fmt(d, { weekday: 'short', day: 'numeric' }) })),
-    el('th', { className: 'left-col', text: fmt(sat, { weekday: 'short', day: 'numeric' }) + ' · Left' }),
-    el('th', { className: 'num', text: 'Used' }),
-    el('th', { text: '' })
-  );
   const body = $('calBody');
   if (!S.members.length) {
-    body.replaceChildren(el('tr', null, [el('td', { colSpan: 9, className: 'empty', text: 'No accounts yet. The admin adds them under Team.' })]));
+    body.replaceChildren(el('p', { className: 'empty', text: 'No accounts yet. The admin adds them under Team.' }));
     return;
   }
   const old = {};
-  body.querySelectorAll('tr[data-id]').forEach(tr => { old[tr.dataset.id] = tr; });
-  body.replaceChildren(...S.members.map(m => {
+  body.querySelectorAll('[data-id]').forEach(c => { old[c.dataset.id] = c; });
+  // Your own card first, then everyone else in team order.
+  const ordered = [...S.members].sort((a, b) => (b.id === S.email) - (a.id === S.email) || a.order - b.order);
+  body.replaceChildren(...ordered.map(m => {
     const prev = old[m.id];
     if (prev && prev.dataset.week === String(S.weekOffset) && rowIsDirty(prev)) return prev;
-    const tr = buildRow(m);
-    tr.dataset.week = String(S.weekOffset);
-    // Keep a status message ("Saved") across redraws.
+    const card = buildCard(m);
+    card.dataset.week = String(S.weekOffset);
     const prevStatus = prev && prev.querySelector('.saved');
-    if (prevStatus && prevStatus.textContent && !prevStatus.classList.contains('locked')) tr.querySelector('.saved').textContent = prevStatus.textContent;
-    return tr;
+    if (prevStatus && prevStatus.textContent && !prevStatus.classList.contains('locked')) card.querySelector('.saved').textContent = prevStatus.textContent;
+    return card;
   }));
 }
 
@@ -504,7 +503,7 @@ function renderAll() { renderStats(); renderToday(); renderLimits(); renderChips
 // ---------- writes ----------
 // Save every day in this person's row that was filled in or changed.
 function saveRow(id) {
-  const tr = document.querySelector('#calBody tr[data-id="' + CSS.escape(id) + '"]');
+  const tr = document.querySelector('#calBody [data-id="' + CSS.escape(id) + '"]');
   if (!tr) return;
   const status = tr.querySelector('.saved');
   const btn = tr.querySelector('button');
