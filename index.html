@@ -83,6 +83,15 @@ td.name{font-weight:500;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .btn.small{padding:7px 14px;font-size:13px}
 .btn:disabled{opacity:.45;cursor:default;filter:none}
 td.act{display:flex;gap:8px;align-items:center}
+/* Week calendar */
+table.cal th.day,table.cal td.day{text-align:center}
+table.cal th.today{color:var(--accent);font-weight:800}
+table.cal td.day input{width:72px;text-align:center;padding:8px 6px;min-height:40px}
+table.cal td.day .val{display:inline-block;min-width:52px;padding:8px 6px;border-radius:10px;background:var(--field-ro);border:1px solid var(--line);font-weight:600;font-variant-numeric:tabular-nums}
+table.cal td.day .dash{color:var(--muted)}
+table.cal th.left-col,table.cal td.left-col{background:#f1f7f4;text-align:center}
+.leftpill{display:inline-block;min-width:64px;padding:7px 10px;border-radius:999px;color:#fff;font-weight:800;font-variant-numeric:tabular-nums}
+.over{display:block;font-size:11px;color:var(--bad);font-weight:700;margin-top:2px}
 .cell{display:inline-block;min-width:46px;text-align:center;border-radius:8px;padding:3px 6px;font-variant-numeric:tabular-nums;font-size:13px;font-weight:600}
 .empty{color:var(--muted);padding:14px 12px}
 
@@ -120,8 +129,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
       <h1>Claude Usage Tracker</h1>
     </div>
     <nav class="nav" id="nav" hidden aria-label="Sections">
-      <button type="button" data-view="today" aria-current="page">Today</button>
-      <button type="button" data-view="history">History</button>
+      <button type="button" data-view="today" aria-current="page">This week</button>
       <button type="button" data-view="limits">Weekly limit</button>
       <button type="button" data-view="team">Team</button>
       <button type="button" class="small" id="signOutBtn">Sign out</button>
@@ -150,7 +158,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
     <p class="muted">Not a Google email? Use Create account the first time. We send a link to confirm the email.</p>
   </section>
 
-  <!-- Today -->
+  <!-- Week calendar -->
   <div class="view" id="view-today" hidden>
     <section class="card">
       <h2>Summary: <span id="todayLabel"></span></h2>
@@ -158,25 +166,11 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
         <label class="field"><span>Signed in as</span><div class="box" id="whoBox">–</div></label>
         <label class="field"><span>Accounts</span><div class="box" id="stMembers">–</div></label>
         <label class="field"><span>Logged today</span><div class="box" id="stLogged">–</div></label>
-        <label class="field"><span>Average used today</span><div class="box" id="stAvg">–</div></label>
-        <label class="field"><span>Accounts under 50% used</span><div class="box" id="stFree">–</div></label>
+        <label class="field"><span>Average used this week</span><div class="box" id="stAvg">–</div></label>
+        <label class="field"><span>Average left over</span><div class="box" id="stFree">–</div></label>
       </div>
     </section>
 
-    <section class="card">
-      <h2>Today's usage</h2>
-      <p class="muted" id="todayHelp">Before you start work, enter how much of your Claude usage limit is already used (0–100%) in your own row, shown in green, and press Save. Once saved it is locked; only the admin can change it.</p>
-      <div class="scroll">
-        <table>
-          <thead><tr><th>Account</th><th>Used (%)</th><th class="num">Left</th><th>Gauge</th><th></th></tr></thead>
-          <tbody id="todayBody"><tr><td colspan="5" class="empty">Loading the team list…</td></tr></tbody>
-        </table>
-      </div>
-    </section>
-  </div>
-
-  <!-- History -->
-  <div class="view" id="view-history" hidden>
     <section class="card">
       <div class="card-head">
         <h2 id="weekTitle">This week</h2>
@@ -186,11 +180,11 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
           <button class="btn ghost" id="exportBtn" type="button">Export CSV</button>
         </div>
       </div>
-      <p class="muted">Percent of each account's limit used, Monday to Saturday. Green means plenty left, amber is getting low, red is nearly used up.</p>
+      <p class="muted">Each day, enter the % of your weekly Claude limit you used that day in your own row (green), then press Save. Saved days are locked; only the admin can change them. <b>Saturday shows what's left</b>: 100% minus Monday to Friday.</p>
       <div class="scroll">
-        <table>
-          <thead><tr id="histHead"></tr></thead>
-          <tbody id="histBody"></tbody>
+        <table class="cal">
+          <thead><tr id="calHead"></tr></thead>
+          <tbody id="calBody"><tr><td colspan="9" class="empty">Loading the team list…</td></tr></tbody>
         </table>
       </div>
     </section>
@@ -286,7 +280,6 @@ function el(tag, props, kids) {
   return e;
 }
 function used(day, id) { const v = S.days[day] && S.days[day][id]; return typeof v === 'number' ? v : null; }
-function tone(u) { return u === null ? '#e6ecea' : u < 50 ? 'var(--good)' : u < 80 ? 'var(--warn)' : 'var(--bad)'; }
 function notice(msg) { $('notice').textContent = msg || ''; $('notice').hidden = !msg; }
 function normEmail(s) { return String(s || '').trim().toLowerCase(); }
 function validEmail(s) { return /^[^\s@\/]+@[^\s@\/]+\.[^\s@\/]+$/.test(s); }
@@ -295,8 +288,8 @@ function validEmail(s) { return /^[^\s@\/]+@[^\s@\/]+\.[^\s@\/]+$/.test(s); }
 function show(view) {
   $('signinView').hidden = view !== 'signin';
   $('nav').hidden = view === 'signin' || view === 'none';
-  ['today', 'history', 'limits', 'team'].forEach(v => { $('view-' + v).hidden = view !== v; });
-  if (['today', 'history', 'limits', 'team'].includes(view)) {
+  ['today', 'limits', 'team'].forEach(v => { $('view-' + v).hidden = view !== v; });
+  if (['today', 'limits', 'team'].includes(view)) {
     S.view = view;
     document.querySelectorAll('#nav [data-view]').forEach(b => {
       if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -312,82 +305,111 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 // ---------- rendering ----------
+// The week's Mon–Fri dates (entries) and Saturday (leftover) for the week being viewed.
+function weekParts() { const d = weekDays(S.weekOffset); return { work: d.slice(0, 5), sat: d[5] }; }
+function weekUsed(id) {
+  const vals = weekParts().work.map(d => used(d, id)).filter(u => u !== null);
+  return { total: vals.reduce((a, b) => a + b, 0), count: vals.length };
+}
+// Colour for "how much is left": lots left = green, getting low = amber, almost gone = red.
+function leftTone(left) { return left > 50 ? 'var(--good)' : left > 20 ? 'var(--warn)' : 'var(--bad)'; }
+
 function renderStats() {
   const ms = S.members;
-  const logged = ms.map(m => used(TODAY, m.id)).filter(u => u !== null);
   $('stMembers').textContent = ms.length;
-  $('stLogged').textContent = logged.length + ' / ' + ms.length;
-  $('stAvg').textContent = logged.length ? Math.round(logged.reduce((a, b) => a + b, 0) / logged.length) + '%' : '–';
-  $('stFree').textContent = logged.length ? logged.filter(u => u < 50).length : '–';
+  const loggedToday = ms.filter(m => used(TODAY, m.id) !== null).length;
+  $('stLogged').textContent = loggedToday + ' / ' + ms.length;
+  const active = ms.map(m => weekUsed(m.id)).filter(w => w.count > 0);
+  if (active.length) {
+    const avgUsed = active.reduce((a, w) => a + w.total, 0) / active.length;
+    $('stAvg').textContent = Math.round(avgUsed) + '%';
+    $('stFree').textContent = Math.max(0, Math.round(100 - avgUsed)) + '%';
+  } else { $('stAvg').textContent = '–'; $('stFree').textContent = '–'; }
+}
+
+// A row the person is typing in keeps its inputs; we don't redraw it until they save.
+function rowIsDirty(tr) {
+  return !!tr && [...tr.querySelectorAll('input[data-day]')].some(i => i.value !== i.dataset.orig);
+}
+
+function buildRow(m) {
+  const { work, sat } = weekParts();
+  const mine = m.id === S.email;
+  const tr = el('tr', { 'data-id': m.id, className: mine ? 'mine' : '' });
+  tr.appendChild(el('td', { className: 'name', text: m.id, title: m.id }));
+  let editable = 0;
+  work.forEach(d => {
+    const u = used(d, m.id);
+    const td = el('td', { className: 'day' });
+    const future = d > TODAY;
+    // People fill their own empty days (today or earlier) once; the admin can change any day.
+    const canEdit = !future && (S.isAdmin || (mine && u === null));
+    if (canEdit) {
+      const inp = el('input', { type: 'number', min: 0, max: 100, step: 1, inputMode: 'numeric',
+        'aria-label': m.id + ' ' + fmt(d, { weekday: 'long' }) + ' %' });
+      inp.dataset.day = d; inp.dataset.orig = u === null ? '' : String(u); inp.value = inp.dataset.orig;
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') saveRow(m.id); });
+      td.appendChild(inp); editable++;
+    } else if (u !== null) {
+      td.appendChild(el('span', { className: 'val', text: u + '%', title: mine ? 'Saved. Ask the admin to change it.' : '' }));
+    } else {
+      td.appendChild(el('span', { className: 'dash', text: '–' }));
+    }
+    tr.appendChild(td);
+  });
+  // Saturday = leftover for the week.
+  const w = weekUsed(m.id);
+  const leftTd = el('td', { className: 'left-col' });
+  if (w.count) {
+    const left = Math.max(0, 100 - w.total);
+    const pill = el('span', { className: 'leftpill', text: left + '%' });
+    pill.style.background = leftTone(left);
+    leftTd.appendChild(pill);
+    if (w.total > 100) leftTd.appendChild(el('span', { className: 'over', text: 'Over by ' + (w.total - 100) + '%' }));
+  } else leftTd.appendChild(el('span', { className: 'dash', text: '–' }));
+  tr.appendChild(leftTd);
+  tr.appendChild(el('td', { className: 'num', text: w.count ? w.total + '%' : '–' }));
+  const act = el('td', { className: 'act' });
+  if (editable) {
+    const btn = el('button', { type: 'button', className: 'btn small', text: 'Save' });
+    btn.addEventListener('click', () => saveRow(m.id));
+    act.appendChild(btn);
+  }
+  act.appendChild(el('span', { className: 'saved' + (!S.isAdmin && mine && !editable && w.count ? ' locked' : ''),
+    text: !S.isAdmin && mine && !editable && w.count ? 'Locked' : '' }));
+  tr.appendChild(act);
+  return tr;
 }
 
 function renderToday() {
-  const body = $('todayBody');
-  const ids = S.members.map(m => m.id).join(',');
+  const { work, sat } = weekParts();
+  $('weekTitle').textContent = (S.weekOffset === 0 ? 'This week' : S.weekOffset === -1 ? 'Last week' : 'Week') + ': '
+    + fmt(work[0], { day: 'numeric', month: 'short' }) + ' – ' + fmt(sat, { day: 'numeric', month: 'short', year: 'numeric' });
+  $('nextWeek').disabled = S.weekOffset >= 0;
+  $('calHead').replaceChildren(
+    el('th', { text: 'Account' }),
+    ...work.map(d => el('th', { className: 'day' + (d === TODAY ? ' today' : ''), text: fmt(d, { weekday: 'short', day: 'numeric' }) })),
+    el('th', { className: 'left-col', text: fmt(sat, { weekday: 'short', day: 'numeric' }) + ' · Left' }),
+    el('th', { className: 'num', text: 'Used' }),
+    el('th', { text: '' })
+  );
+  const body = $('calBody');
   if (!S.members.length) {
-    builtFor = '';
-    body.replaceChildren(el('tr', null, [el('td', { colSpan: 5, className: 'empty', text: 'No accounts yet. The admin adds them under Team.' })]));
+    body.replaceChildren(el('tr', null, [el('td', { colSpan: 9, className: 'empty', text: 'No accounts yet. The admin adds them under Team.' })]));
     return;
   }
-  if (ids !== builtFor) {
-    builtFor = ids;
-    body.replaceChildren(...S.members.map(m => {
-      const input = el('input', { type: 'number', min: 0, max: 100, step: 1, id: 'u-' + m.id, inputMode: 'numeric', 'aria-label': 'Percent used today for ' + m.id });
-      const btn = el('button', { type: 'button', className: 'btn small', text: 'Save' });
-      btn.addEventListener('click', () => save(m.id, input.value));
-      input.addEventListener('keydown', e => { if (e.key === 'Enter') save(m.id, input.value); });
-      return el('tr', { 'data-id': m.id, className: m.id === S.email ? 'mine' : '' }, [
-        el('td', { className: 'name', text: m.id, title: m.id }),
-        el('td', null, [input]),
-        el('td', { className: 'num left' }),
-        el('td', null, [el('div', { className: 'gauge' }, [el('i')])]),
-        el('td', { className: 'act' }, [btn, el('span', { className: 'saved' })])
-      ]);
-    }));
-  }
-  S.members.forEach(m => {
-    const row = body.querySelector('tr[data-id="' + CSS.escape(m.id) + '"]');
-    if (!row) return;
-    const u = used(TODAY, m.id);
-    const input = row.querySelector('input');
-    const btn = row.querySelector('button');
-    const status = row.querySelector('.saved');
-    // People enter their own row once; after that only the admin can change it.
-    const mine = m.id === S.email;
-    const canEdit = S.isAdmin || (mine && u === null);
-    input.disabled = !canEdit;
-    btn.hidden = !canEdit;
-    input.title = canEdit ? '' : (mine ? 'Saved. Ask the admin to change it.' : 'Only ' + m.id + ' can enter this');
-    if (!S.isAdmin && mine && u !== null && !status.textContent.startsWith('Sav')) {
-      status.textContent = 'Locked'; status.classList.add('locked');
-    }
-    if (document.activeElement !== input) input.value = u === null ? '' : u;
-    const left = row.querySelector('.left');
-    left.textContent = u === null ? '–' : (100 - u) + '%';
-    left.style.color = u === null ? 'var(--muted)' : tone(u);
-    const bar = row.querySelector('.gauge > i');
-    bar.style.width = (u === null ? 0 : 100 - u) + '%';
-    bar.style.background = tone(u);
-  });
-}
-
-function renderHistory() {
-  const days = weekDays(S.weekOffset);
-  $('weekTitle').textContent = (S.weekOffset === 0 ? 'This week' : S.weekOffset === -1 ? 'Last week' : 'Week') + ': '
-    + fmt(days[0], { day: 'numeric', month: 'short' }) + ' – ' + fmt(days[5], { day: 'numeric', month: 'short', year: 'numeric' });
-  $('nextWeek').disabled = S.weekOffset >= 0;
-  $('histHead').replaceChildren(el('th', { text: 'Account' }), ...days.map(d => el('th', { className: 'num', text: fmt(d, { weekday: 'short', day: 'numeric', month: 'short' }) })));
-  const body = $('histBody');
-  if (!S.members.length) { body.replaceChildren(el('tr', null, [el('td', { colSpan: 7, className: 'empty', text: 'History appears once accounts start logging.' })])); return; }
-  body.replaceChildren(...S.members.map(m => el('tr', null, [
-    el('td', { className: 'name', text: m.id, title: m.id }),
-    ...days.map(d => {
-      const u = used(d, m.id);
-      const cell = el('span', { className: 'cell', text: u === null ? '–' : u + '%' });
-      if (u !== null) { cell.style.background = tone(u); cell.style.color = '#fff'; }
-      return el('td', { className: 'num' }, [cell]);
-    })
-  ])));
+  const old = {};
+  body.querySelectorAll('tr[data-id]').forEach(tr => { old[tr.dataset.id] = tr; });
+  body.replaceChildren(...S.members.map(m => {
+    const prev = old[m.id];
+    if (prev && prev.dataset.week === String(S.weekOffset) && rowIsDirty(prev)) return prev;
+    const tr = buildRow(m);
+    tr.dataset.week = String(S.weekOffset);
+    // Keep a status message ("Saved") across redraws.
+    const prevStatus = prev && prev.querySelector('.saved');
+    if (prevStatus && prevStatus.textContent && !prevStatus.classList.contains('locked')) tr.querySelector('.saved').textContent = prevStatus.textContent;
+    return tr;
+  }));
 }
 
 function renderChips() {
@@ -477,38 +499,48 @@ function saveLimit(id, day, time, btn, status) {
     .finally(() => { btn.disabled = false; limitsBuiltFor = ''; renderLimits(); });
 }
 
-function renderAll() { renderStats(); renderToday(); renderHistory(); renderLimits(); renderChips(); }
+function renderAll() { renderStats(); renderToday(); renderLimits(); renderChips(); }
 
 // ---------- writes ----------
-function save(id, raw) {
-  const ref = doc(db, 'days', TODAY, 'entries', id);
-  let val = null;
-  if (String(raw).trim() !== '') {
+// Save every day in this person's row that was filled in or changed.
+function saveRow(id) {
+  const tr = document.querySelector('#calBody tr[data-id="' + CSS.escape(id) + '"]');
+  if (!tr) return;
+  const status = tr.querySelector('.saved');
+  const btn = tr.querySelector('button');
+  const writes = [];
+  for (const inp of tr.querySelectorAll('input[data-day]')) {
+    const raw = inp.value.trim();
+    if (raw === inp.dataset.orig) continue;
+    const ref = doc(db, 'days', inp.dataset.day, 'entries', id);
+    if (raw === '') {
+      if (!S.isAdmin) continue; // people can't clear a day; leave it empty
+      writes.push(() => deleteDoc(ref));
+      continue;
+    }
     const n = Math.round(Number(raw));
-    if (!Number.isFinite(n)) { notice('Enter a number from 0 to 100.'); return; }
-    val = Math.min(100, Math.max(0, n));
+    if (!Number.isFinite(n) || n < 0 || n > 100) { notice('Enter a number from 0 to 100 for ' + fmt(inp.dataset.day, { weekday: 'long' }) + '.'); inp.focus(); return; }
+    writes.push(() => setDoc(ref, { used: n, at: serverTimestamp(), by: S.email }));
   }
-  if (val === null && !S.isAdmin) { notice('Enter a number from 0 to 100, then press Save.'); return; }
-  const row = document.querySelector('tr[data-id="' + CSS.escape(id) + '"]');
-  const status = row && row.querySelector('.saved');
-  const btn = row && row.querySelector('button');
+  if (!writes.length) { notice('Type a % for at least one day, then press Save.'); return; }
   if (btn) btn.disabled = true;
   if (status) { status.textContent = 'Saving…'; status.classList.remove('locked'); }
-  const key = ref.path;
-  pending[key] = (pending[key] || Promise.resolve()).then(() =>
-    val === null ? deleteDoc(ref) : setDoc(ref, { used: val, at: serverTimestamp(), by: S.email })
-  ).then(() => {
-    notice('');
-    if (status) {
-      status.textContent = S.isAdmin ? 'Saved' : 'Saved – locked';
-      setTimeout(() => { if (status.textContent === 'Saved') status.textContent = ''; }, 1500);
-    }
-  }).catch(e => {
-    if (status) status.textContent = '';
-    notice(e && e.code === 'permission-denied'
-      ? 'Not saved: you can enter only your own row, once a day. Ask the admin to change a saved value.'
-      : 'Could not save just now. Check your connection and press Save again.');
-  }).finally(() => { if (btn) btn.disabled = false; renderToday(); });
+  const key = 'row:' + id;
+  pending[key] = (pending[key] || Promise.resolve())
+    .then(() => Promise.all(writes.map(w => w())))
+    .then(() => {
+      notice('');
+      // Mark inputs clean so the row redraws from the saved data.
+      tr.querySelectorAll('input[data-day]').forEach(i => { i.dataset.orig = i.value.trim(); });
+      if (status) status.textContent = S.isAdmin ? 'Saved' : 'Saved – locked';
+    })
+    .catch(e => {
+      if (status) status.textContent = '';
+      notice(e && e.code === 'permission-denied'
+        ? 'Not saved: you can fill only your own empty days. Ask the admin to change a saved day.'
+        : 'Could not save just now. Check your connection and press Save again.');
+    })
+    .finally(() => { if (btn) btn.disabled = false; renderToday(); renderStats(); });
 }
 
 $('addForm').addEventListener('submit', e => {
@@ -542,14 +574,18 @@ function removeMember(id) {
 }
 
 // ---------- CSV ----------
-$('prevWeek').addEventListener('click', () => { S.weekOffset--; syncDayListeners(); renderHistory(); });
-$('nextWeek').addEventListener('click', () => { if (S.weekOffset < 0) { S.weekOffset++; syncDayListeners(); renderHistory(); } });
+$('prevWeek').addEventListener('click', () => { S.weekOffset--; syncDayListeners(); renderToday(); renderStats(); });
+$('nextWeek').addEventListener('click', () => { if (S.weekOffset < 0) { S.weekOffset++; syncDayListeners(); renderToday(); renderStats(); } });
 $('exportBtn').addEventListener('click', () => {
-  const rows = [['date', 'account', 'used_percent', 'left_percent']];
-  weekDays(S.weekOffset).forEach(d => S.members.forEach(m => { const u = used(d, m.id); if (u !== null) rows.push([d, m.id, u, 100 - u]); }));
+  const { work } = weekParts();
+  const rows = [['account', ...work.map(d => d + ' (' + fmt(d, { weekday: 'short' }) + ')'), 'total_used', 'left_over']];
+  S.members.forEach(m => {
+    const w = weekUsed(m.id);
+    rows.push([m.id, ...work.map(d => { const u = used(d, m.id); return u === null ? '' : u; }), w.count ? w.total : '', w.count ? Math.max(0, 100 - w.total) : '']);
+  });
   const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  const a = el('a', { href: url, download: 'claude-usage-' + TODAY + '.csv' });
+  const a = el('a', { href: url, download: 'claude-usage-week-' + work[0] + '.csv' });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
@@ -598,7 +634,7 @@ function syncDayListeners() {
       const map = {};
       snap.docs.forEach(d => { const v = d.data(); if (typeof v.used === 'number') map[d.id] = v.used; });
       S.days[day] = map;
-      renderStats(); renderToday(); renderHistory();
+      renderStats(); renderToday();
     }, () => {});
   });
 }
