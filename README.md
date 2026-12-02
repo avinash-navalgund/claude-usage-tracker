@@ -33,7 +33,7 @@ The admin email appears in two places, and both must match:
 ## Notes
 - The Firebase config in `index.html` is safe to have in a public repo. Access is controlled by `firestore.rules`.
 - Each person can enter only their own row, the one matching the email they signed in with, once per day. After they press Save, it's locked. Only the admin can change or clear saved values. Each entry records who saved it (`by`).
-- **This week** is a calendar. Each person enters the % of their weekly limit used on each day, Monday to Friday. The Saturday column shows what's left over: 100% minus Monday to Friday. Use Previous and Next to see past weeks.
-- **Dashboard** shows the team's week at a glance. A big ring shows the team's average use, and there's a ring per person with Monday-to-Friday bars, sorted so the people with the most left come first.
+- **This week** is a calendar. Each person enters the % of their weekly limit used on each day, Monday to Saturday. Each day's box opens on that day. The ring shows what's left this week: 100% minus what's been used so far. Use Previous and Next to see past weeks.
+- **Dashboard** shows the team's week at a glance. A big ring shows the team's average use, and there's a ring per person with Monday-to-Saturday bars, sorted so the people with the most left come first.
 - **Billing** is visible only to the admin. Enter each account's invoice date and plan or amount, and it shows the next monthly invoice, soonest first.
 - **Weekly limit:** each person sets the day, and optionally the time, their Claude weekly limit resets. It's set once and then locked, and the admin can change it. Accounts are listed by soonest reset.

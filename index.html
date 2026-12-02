@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
 /* Clean light theme. Layout: slim white header with segmented tabs, summary tiles,
-   then one card per person with a Mon–Fri mini calendar and a "left this week" gauge. */
+   then one card per person with a Mon–Sat mini calendar and a "left this week" gauge. */
 :root{
   --bg:#f4f6fb; --surface:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e5e9f2; --soft:#f8fafc;
   --accent:#2563eb; --accent-soft:#e8efff; --accent-ink:#ffffff;
@@ -77,21 +77,21 @@ td.act{display:flex;gap:8px;align-items:center}
 .empty{color:var(--muted);padding:14px 12px}
 
 /* Person cards */
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
 .pcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .pcard.mine{border:2px solid var(--accent);box-shadow:0 6px 18px rgba(37,99,235,.12)}
 .ptop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .pname{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .badge{flex:none;font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:3px 9px}
 .pbody{display:flex;gap:14px;align-items:center}
-.week{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;min-width:0}
+.week{flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;min-width:0}
 .dcell{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
 .dlabel{display:flex;flex-direction:column;align-items:center;line-height:1.15;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
 .dlabel b{font-weight:700}
 .dlabel.today{color:var(--accent);font-weight:800}
 .dval{width:100%;min-height:38px;display:grid;place-items:center;border-radius:9px;background:var(--soft);border:1px solid var(--line);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
 .dval.future{background:transparent;border-style:dashed}
-.dcell input{width:100%;min-height:38px;padding:6px 2px;text-align:center;font-weight:700;font-size:14px;border-color:#c7d6fb;background:#fbfcff}
+.dcell input{width:100%;min-height:38px;padding:6px 0;text-align:center;font-weight:700;font-size:14px;border-color:#c7d6fb;background:#fbfcff}
 .gaugebox{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px}
 .ring{width:78px;height:78px;border-radius:50%;display:grid;place-items:center}
 .ring > div{width:60px;height:60px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}
@@ -211,7 +211,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
           <button class="btn ghost" id="exportBtn" type="button">Export CSV</button>
         </div>
       </div>
-      <p class="muted">Each day, enter the % of your weekly Claude limit you used that day on your card (outlined in blue), then press Save. Saved days are locked; only the admin can change them. The ring shows <b>what's left for Saturday</b>: 100% minus Monday to Friday.</p>
+      <p class="muted">Each day, enter the % of your weekly Claude limit you used that day on your card (outlined in blue), Monday to Saturday, then press Save. Each day's box opens on that day. Saved days are locked; only the admin can change them. The ring shows <b>what's left this week</b>: 100% minus what you've used so far.</p>
       <div class="cards" id="calBody"><p class="empty">Loading the team list…</p></div>
     </section>
   </div>
@@ -233,7 +233,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
         </div>
         <div class="grid dash-tiles">
           <div class="field"><span>Logged this week</span><div class="box" id="dLogged">–</div></div>
-          <div class="field"><span>Average left for Sat</span><div class="box" id="dLeft">–</div></div>
+          <div class="field"><span>Average left this week</span><div class="box" id="dLeft">–</div></div>
           <div class="field"><span>Most left</span><div class="box small" id="dMost">–</div></div>
           <div class="field"><span>Most used</span><div class="box small" id="dLeast">–</div></div>
         </div>
@@ -244,7 +244,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
         <h2>Each person's consumption</h2>
         <div class="legend"><i style="background:var(--good)"></i>under 50%<i style="background:var(--warn)"></i>50–80%<i style="background:var(--bad)"></i>over 80%<i style="background:#d7dde8"></i>not logged</div>
       </div>
-      <p class="muted">Each ring shows how much of the weekly limit that account used, Monday to Friday. Accounts with the most left come first.</p>
+      <p class="muted">Each ring shows how much of the weekly limit that account used, Monday to Saturday. Accounts with the most left come first.</p>
       <div class="rings" id="dashRings"></div>
     </section>
   </div>
@@ -378,8 +378,8 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 // ---------- rendering ----------
-// The week's Mon–Fri dates (entries) and Saturday (leftover) for the week being viewed.
-function weekParts() { const d = weekDays(S.weekOffset); return { work: d.slice(0, 5), sat: d[5] }; }
+// The week's Monday–Saturday dates for the week being viewed.
+function weekParts() { const d = weekDays(S.weekOffset); return { work: d, sat: d[5] }; }
 function weekUsed(id) {
   const vals = weekParts().work.map(d => used(d, id)).filter(u => u !== null);
   return { total: vals.reduce((a, b) => a + b, 0), count: vals.length };
@@ -438,13 +438,13 @@ function buildCard(m) {
     week.appendChild(cell);
   });
 
-  // Ring: what's left for Saturday.
+  // Ring: what's left of the weekly limit.
   const w = weekUsed(m.id);
   const left = Math.max(0, 100 - w.total);
   const ring = el('div', { className: 'ring' }, [el('div', { text: w.count ? left + '%' : '–' })]);
   const color = w.count ? leftTone(left) : '#d7dde8';
   ring.style.background = 'conic-gradient(' + color + ' ' + (w.count ? left : 0) * 3.6 + 'deg, #e9edf5 0)';
-  const gauge = el('div', { className: 'gaugebox' }, [ring, el('span', { className: 'glabel', text: 'Left for Sat' })]);
+  const gauge = el('div', { className: 'gaugebox' }, [ring, el('span', { className: 'glabel', text: 'Left this week' })]);
   if (w.total > 100) gauge.appendChild(el('span', { className: 'over', text: 'Over by ' + (w.total - 100) + '%' }));
   card.appendChild(el('div', { className: 'pbody' }, [week, gauge]));
 
@@ -607,7 +607,7 @@ function renderDashboard() {
     const ring = el('div', { className: 'ring' }, [el('div', null, [el('b', { text: w.count ? w.total + '%' : '–' }), el('span', { text: 'used' })])]);
     ringFill(ring, w.count ? w.total : 0, w.count ? usedTone(w.total) : '#d7dde8');
     const vals = work.map(d => used(d, m.id));
-    const bars = el('div', { className: 'bars', title: 'Mon to Fri' }, vals.map((v, i) => {
+    const bars = el('div', { className: 'bars', title: 'Mon to Sat' }, vals.map((v, i) => {
       const b = el('i', { className: v === null ? 'nolog' : '', title: fmt(work[i], { weekday: 'short' }) + ': ' + (v === null ? 'not logged' : v + '%') });
       if (v !== null) b.style.height = Math.max(3, Math.round(v / 100 * 26)) + 'px';
       return b;
@@ -615,7 +615,7 @@ function renderDashboard() {
     return el('div', { className: 'rcard' + (m.id === S.email ? ' mine' : '') }, [
       ring,
       el('span', { className: 'rname', text: m.id, title: m.id }),
-      el('span', { className: 'rsub', text: w.count ? Math.max(0, 100 - w.total) + '% left for Sat' : 'Not logged yet' }),
+      el('span', { className: 'rsub', text: w.count ? Math.max(0, 100 - w.total) + '% left this week' : 'Not logged yet' }),
       bars
     ]);
   }));
