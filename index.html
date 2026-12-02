@@ -484,11 +484,19 @@ onAuthStateChanged(auth, async user => {
     S.members = snap.docs.map(d => ({ id: d.id, order: Number(d.data().order) || 0 }));
     renderAll();
   }, err => {
+    console.error('members listener', err);
+    const code = (err && err.code) || 'unknown';
+    if (S.isAdmin) {
+      // Keep the admin on the page so they can still add accounts under Team.
+      show(S.view === 'today' ? 'team' : S.view);
+      notice('Could not read the team list (' + code + '). You can still add accounts under Team.');
+      return;
+    }
     show('none');
     $('nav').hidden = false;
-    notice(err && err.code === 'permission-denied'
+    notice(code === 'permission-denied'
       ? S.email + ' is not on the team list. Ask the admin to add it, or sign out and use your Claude account email.'
-      : 'Could not load the tracker. Check your connection and reload.');
+      : 'Could not load the tracker (' + code + '). Check your connection and reload.');
   }));
 
   DAYS.forEach(day => {
