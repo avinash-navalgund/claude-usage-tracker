@@ -1,0 +1,53 @@
+rules_version = '2';
+
+// Claude Usage Tracker — paste this into Firebase console → Firestore Database → Rules → Publish.
+// Only people whose email is on the team list (the "members" collection) can read or log usage.
+// Admins (listed below, must match ADMINS in index.html) manage the team list.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+    function isAdmin() {
+      return signedIn() && myEmail() in ['avinash@classrootsedu.com'];
+    }
+    function isMember() {
+      return signedIn()
+        && (isAdmin() || exists(/databases/$(database)/documents/members/$(myEmail())));
+    }
+
+    // Team list: one document per account, id = lowercase email, body = { order: number }.
+    match /members/{memberEmail} {
+      allow read: if isMember();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['order'])
+        && request.resource.data.order is int;
+      allow delete: if isAdmin();
+    }
+
+    // Daily usage: days/{YYYY-MM-DD}/entries/{member email} = { used: 0-100, at, by }.
+    match /days/{day}/entries/{memberEmail} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && exists(/databases/$(database)/documents/members/$(memberEmail))
+        && request.resource.data.keys().hasOnly(['used', 'at', 'by'])
+        && request.resource.data.used is int
+        && request.resource.data.used >= 0
+        && request.resource.data.used <= 100
+        && request.resource.data.at == request.time
+        && request.resource.data.by == myEmail();
+      allow delete: if isMember();
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

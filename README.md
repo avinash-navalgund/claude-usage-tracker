@@ -1,0 +1,35 @@
+# Claude Usage Tracker
+
+A one-page site, hosted on GitHub Pages, where each team member logs the percentage of their Claude usage limit already used today. Data is stored in Firebase (Firestore), and sign-in is through Firebase Authentication.
+
+## One-time setup
+
+### 1. Firebase (in the Google account you want to host it in)
+1. Go to https://console.firebase.google.com and click **Add project**. Name it something like `claude-usage`. You can turn Google Analytics off.
+2. **Build → Authentication → Get started**. On the **Sign-in method** tab, turn on:
+   - **Google**
+   - **Email/Password**, for people whose email isn't a Google account.
+3. **Build → Firestore Database → Create database**. Pick a location near you and start in **production mode**.
+4. In Firestore, open the **Rules** tab, replace everything with the contents of `firestore.rules`, and click **Publish**.
+5. Go to **Project settings** (gear icon) → **Your apps** → the **Web** icon `</>`. Register the app (no hosting needed) and copy the `firebaseConfig` values.
+6. In `index.html`, paste those values into `firebaseConfig` near the top of the script.
+
+### 2. GitHub Pages
+1. Create a **public** repo, for example `claude-usage-tracker`, and upload `index.html` (the `README.md` is optional).
+2. Go to **Settings → Pages**. Under **Source**, pick **Deploy from a branch**, then **main** and **/ (root)**, and click **Save**.
+3. After about a minute, the site is live at `https://<your-github-username>.github.io/claude-usage-tracker/`.
+
+### 3. Allow the site to sign in
+In Firebase: **Authentication → Settings → Authorized domains → Add domain**, then add `<your-github-username>.github.io`.
+
+### 4. Add the team
+Open the site and sign in as the admin (`avinash@classrootsedu.com`). Under **Team accounts**, click **Add many at once**, paste the team's emails one per line, and click **Add all**.
+
+## Changing the admin
+The admin email appears in two places, and both must match:
+- `ADMINS` in `index.html`
+- the list in `isAdmin()` in `firestore.rules`. Publish the rules again after changing it.
+
+## Notes
+- The Firebase config in `index.html` is safe to have in a public repo. Access is controlled by `firestore.rules`.
+- Anyone on the team list can fill in any account's row. Each entry records who saved it (`by`).
