@@ -63,6 +63,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Usage after the reset time on a reset day: days/{YYYY-MM-DD}/after/{member email}. Same rules as above.
+    match /days/{day}/after/{memberEmail} {
+      allow read: if isMember();
+      allow create: if isMember() && ownsRow(memberEmail) && onTeam(memberEmail) && validEntry();
+      allow update: if isAdmin() && onTeam(memberEmail) && validEntry();
+      allow delete: if isAdmin();
+    }
+
     // Weekly limit reset day: limits/{member email} = { day: Mon-Sun, time: "HH:MM" or "", at, by }.
     match /limits/{memberEmail} {
       allow read: if isMember();

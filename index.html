@@ -103,6 +103,9 @@ td.act{display:flex;gap:8px;align-items:center}
 .pfoot .reset{font-size:12px;color:var(--muted);opacity:.85}
 .minis{display:flex;gap:12px;margin-top:4px;flex-wrap:wrap}
 .mini{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--muted)}
+.dcell .ab{font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;line-height:1}
+.dcell input.afterin{border-color:#9ad8b0;background:#f3fbf6}
+.dval.afterval{background:#eefaf2;border-color:#bfe6cc}
 .mini .split{display:flex;flex-direction:column;line-height:1.25}
 .mini .vals{display:flex;gap:6px;font-size:10.5px}
 .mini .vals .u{color:var(--warn)}
@@ -334,7 +337,7 @@ const firebaseConfig = {
 const ADMINS = ["avinash@classrootsedu.com"];
 
 const $ = id => document.getElementById(id);
-const S = { members: [], days: {}, dayAt: {}, limits: {}, billing: {}, email: '', isAdmin: false, view: 'today', weekOffset: 0 };
+const S = { members: [], days: {}, after: {}, limits: {}, billing: {}, email: '', isAdmin: false, view: 'today', weekOffset: 0 };
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 let limitsBuiltFor = '';
 const TODAY = ymd(new Date());
@@ -363,6 +366,7 @@ function el(tag, props, kids) {
   return e;
 }
 function used(day, id) { const v = S.days[day] && S.days[day][id]; return typeof v === 'number' ? v : null; }
+function afterUsed(day, id) { const v = S.after[day] && S.after[day][id]; return typeof v === 'number' ? v : null; }
 function notice(msg) { $('notice').textContent = msg || ''; $('notice').hidden = !msg; }
 function normEmail(s) { return String(s || '').trim().toLowerCase(); }
 function validEmail(s) { return /^[^\s@\/]+@[^\s@\/]+\.[^\s@\/]+$/.test(s); }
@@ -402,7 +406,7 @@ function renderStats() {
   $('stMembers').textContent = ms.length;
   const loggedToday = ms.filter(m => used(TODAY, m.id) !== null).length;
   $('stLogged').textContent = loggedToday + ' / ' + ms.length;
-  const active = ms.map(m => weekUsed(m.id)).filter(w => w.count > 0);
+  const active = ms.map(m => currentUsed(m.id)).filter(w => w.count > 0);
   if (active.length) {
     const avgUsed = active.reduce((a, w) => a + w.total, 0) / active.length;
     $('stAvg').textContent = Math.round(avgUsed) + '%';
@@ -425,6 +429,8 @@ function buildCard(m) {
 
   let editable = 0;
   const week = el('div', { className: 'week' });
+  const afterDay = afterBoxDay(m.id);
+  const resetTime = S.limits[m.id] && S.limits[m.id].time;
   work.forEach(d => {
     const u = used(d, m.id);
     const future = d > TODAY;
@@ -445,20 +451,36 @@ function buildCard(m) {
       cell.appendChild(el('div', { className: 'dval' + (future ? ' future' : ''), text: u === null ? '–' : u + '%',
         title: u !== null && mine ? 'Saved. Ask the admin to change it.' : '' }));
     }
+    // Reset day: a second box for usage after the reset time (counts in the new cycle).
+    if (d === afterDay) {
+      const a = afterUsed(d, m.id);
+      cell.firstChild.after(el('span', { className: 'ab', text: 'before' }));
+      cell.appendChild(el('span', { className: 'ab', text: 'after ' + resetTime }));
+      if (S.isAdmin || (mine && a === null)) {
+        const inp = el('input', { type: 'number', min: 0, max: 100, step: 1, inputMode: 'numeric', placeholder: '%', className: 'afterin',
+          'aria-label': m.id + ' ' + fmt(d, { weekday: 'long' }) + ' percent used after the reset' });
+        inp.dataset.day = d; inp.dataset.kind = 'after'; inp.dataset.orig = a === null ? '' : String(a); inp.value = inp.dataset.orig;
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') saveRow(m.id); });
+        cell.appendChild(inp); editable++;
+      } else {
+        cell.appendChild(el('div', { className: 'dval afterval', text: a === null ? '–' : a + '%' }));
+      }
+    }
     week.appendChild(cell);
   });
 
-  // Ring: what's left of the weekly limit.
-  const w = weekUsed(m.id);
+  // Ring: what's left of the weekly limit — since the last reset when a reset day is set.
+  const w = currentUsed(m.id);
+  const shown = w.count || w.cycle; // a fresh cycle shows 100% left, not "–"
   const left = Math.max(0, 100 - w.total);
-  const ring = el('div', { className: 'ring' }, [el('div', { text: w.count ? left + '%' : '–' })]);
-  const color = w.count ? leftTone(left) : '#d7dde8';
-  ring.style.background = 'conic-gradient(' + color + ' ' + (w.count ? left : 0) * 3.6 + 'deg, #e9edf5 0)';
+  const ring = el('div', { className: 'ring' }, [el('div', { text: shown ? left + '%' : '–' })]);
+  const color = shown ? leftTone(left) : '#d7dde8';
+  ring.style.background = 'conic-gradient(' + color + ' ' + (shown ? left : 0) * 3.6 + 'deg, #e9edf5 0)';
   const gauge = el('div', { className: 'gaugebox' }, [ring, el('span', { className: 'glabel', text: 'Left this week' })]);
   if (w.total > 100) gauge.appendChild(el('span', { className: 'over', text: 'Over by ' + (w.total - 100) + '%' }));
   card.appendChild(el('div', { className: 'pbody' }, [week, gauge]));
 
-  const usedLine = el('span', { className: 'used', text: w.count ? 'Used this week: ' + w.total + '%' : 'Nothing logged yet' });
+  const usedLine = el('span', { className: 'used', text: shown ? 'Used this week: ' + w.total + '%' : 'Nothing logged yet' });
   const foot = el('div', { className: 'pfoot' }, [el('div', { className: 'footinfo' }, [usedLine, el('span', { className: 'reset', text: shortResetText(S.limits[m.id]) }), resetMinis(m.id)])]);
   const right = el('div', { className: 'row' });
   const locked = !S.isAdmin && mine && !editable && w.count;
@@ -555,22 +577,27 @@ function shortResetText(lim) {
   return 'Resets ' + shortDate(nextReset(lim)) + at + ' (in ' + n + ' days)';
 }
 
-// When an entry counts: the time it was saved, kept inside its own day.
-// So on the reset day, a value saved before the reset time belongs to the old cycle, after it to the new one.
-function entryMoment(day, id) {
-  const start = new Date(day + 'T00:00:00').getTime();
-  const at = S.dayAt[day] && S.dayAt[day][id];
-  return Math.min(Math.max(at == null ? Date.now() : at, start), start + 864e5 - 1);
-}
-function cycleUsed(id, from, to) {
+// Usage in the cycle that starts at the reset moment `start` and runs 7 days.
+// Reset with a time (e.g. Wed 16:30): the reset day's main box belongs to the OLD cycle and its
+// "after reset" box to the NEW one. Reset at midnight (no time): the whole reset day is in the new cycle.
+function cycleSum(id, start) {
+  const midnight = start.getHours() === 0 && start.getMinutes() === 0;
   let total = 0, count = 0;
-  Object.keys(S.days).forEach(day => {
-    const u = used(day, id);
-    if (u === null) return;
-    const t = entryMoment(day, id);
-    if (t >= from && t < to) { total += u; count++; }
-  });
+  const add = v => { if (v !== null) { total += v; count++; } };
+  if (!midnight) add(afterUsed(ymd(start), id));
+  for (let i = midnight ? 0 : 1; i <= (midnight ? 6 : 7); i++) add(used(ymd(addDays(start, i)), id));
   return { total, count };
+}
+// What the card's big ring counts: the current reset cycle when a reset day is set, otherwise Mon–Sat.
+function currentUsed(id) {
+  const r = S.weekOffset === 0 ? lastReset(S.limits[id]) : null;
+  return r ? Object.assign(cycleSum(id, r), { cycle: true }) : weekUsed(id);
+}
+// The reset day (this week) that gets an extra "after reset" box, or null.
+function afterBoxDay(id) {
+  const r = S.weekOffset === 0 ? lastReset(S.limits[id]) : null;
+  if (!r || (r.getHours() === 0 && r.getMinutes() === 0)) return null;
+  return weekDays(0).includes(ymd(r)) ? ymd(r) : null;
 }
 // New cycle: starts at 0% and fills as new values are entered.
 function miniRing(c, label) {
@@ -586,7 +613,7 @@ function splitRing(c, label) {
     ? 'conic-gradient(var(--warn) 0 ' + u * 3.6 + 'deg, var(--good) 0)'
     : 'conic-gradient(#d7dde8 0deg, #e9edf5 0)';
   const text = c.count
-    ? [el('b', { className: 'u', text: c.total + '% used' }), el('b', { className: 'l', text: left + '% spill over' })]
+    ? [el('b', { className: 'l', text: left + '% spill over' }), el('b', { className: 'u', text: c.total + '% used' })]
     : [el('span', { text: 'nothing logged' })];
   return el('div', { className: 'mini', title: label + ': ' + (c.count ? c.total + '% used, ' + left + '% spill over (unused)' : 'nothing logged') },
     [ring, el('span', { className: 'split' }, [el('span', { text: label }), el('span', { className: 'vals' }, text)])]);
@@ -595,8 +622,8 @@ function splitRing(c, label) {
 function resetMinis(id) {
   const r = lastReset(S.limits[id]);
   if (S.weekOffset !== 0 || !r || r < new Date(weekDays(0)[0] + 'T00:00:00')) return null;
-  const prev = cycleUsed(id, addDays(r, -7).getTime(), r.getTime());
-  const cur = cycleUsed(id, r.getTime(), Infinity);
+  const prev = cycleSum(id, addDays(r, -7));
+  const cur = cycleSum(id, r);
   return el('div', { className: 'minis' }, [splitRing(prev, 'Before reset'), miniRing(cur, 'Since reset')]);
 }
 
@@ -679,7 +706,7 @@ function renderDashboard() {
   $('dashTitle').textContent = (S.weekOffset === 0 ? 'Team this week' : S.weekOffset === -1 ? 'Team last week' : 'Team') + ': '
     + fmt(work[0], { day: 'numeric', month: 'short' }) + ' – ' + fmt(sat, { day: 'numeric', month: 'short' });
   $('dashNext').disabled = S.weekOffset >= 0;
-  const rows = S.members.map(m => ({ m, w: weekUsed(m.id) }));
+  const rows = S.members.map(m => ({ m, w: currentUsed(m.id) }));
   const logged = rows.filter(r => r.w.count > 0);
   $('dLogged').textContent = logged.length + ' / ' + rows.length;
   if (logged.length) {
@@ -783,7 +810,7 @@ function saveRow(id) {
   for (const inp of tr.querySelectorAll('input[data-day]')) {
     const raw = inp.value.trim();
     if (raw === inp.dataset.orig) continue;
-    const ref = doc(db, 'days', inp.dataset.day, 'entries', id);
+    const ref = doc(db, 'days', inp.dataset.day, inp.dataset.kind === 'after' ? 'after' : 'entries', id);
     if (raw === '') {
       if (!S.isAdmin) continue; // people can't clear a day; leave it empty
       writes.push(() => deleteDoc(ref));
@@ -910,23 +937,18 @@ function syncDayListeners() {
   Object.keys(dayUnsubs).forEach(d => { if (!wanted.has(d)) { dayUnsubs[d](); delete dayUnsubs[d]; } });
   wanted.forEach(day => {
     if (dayUnsubs[day]) return;
-    dayUnsubs[day] = onSnapshot(collection(db, 'days', day, 'entries'), snap => {
-      const map = {}, at = {};
-      snap.docs.forEach(d => {
-        const v = d.data();
-        if (typeof v.used !== 'number') return;
-        map[d.id] = v.used;
-        at[d.id] = v.at && v.at.toMillis ? v.at.toMillis() : null;
-      });
-      S.days[day] = map; S.dayAt[day] = at;
-      renderStats(); renderToday(); renderDashboard();
-    }, () => {});
+    const toMap = snap => { const map = {}; snap.docs.forEach(d => { const v = d.data(); if (typeof v.used === 'number') map[d.id] = v.used; }); return map; };
+    const redraw = () => { renderStats(); renderToday(); renderDashboard(); };
+    const u1 = onSnapshot(collection(db, 'days', day, 'entries'), snap => { S.days[day] = toMap(snap); redraw(); }, () => {});
+    // "After reset" values for a reset day: days/{day}/after/{email}.
+    const u2 = onSnapshot(collection(db, 'days', day, 'after'), snap => { S.after[day] = toMap(snap); redraw(); }, () => {});
+    dayUnsubs[day] = () => { u1(); u2(); };
   });
 }
 
 onAuthStateChanged(auth, async user => {
   stopListeners();
-  S.members = []; S.days = {}; S.dayAt = {}; S.limits = {}; S.billing = {}; builtFor = ''; limitsBuiltFor = ''; billingBuiltFor = '';
+  S.members = []; S.days = {}; S.after = {}; S.limits = {}; S.billing = {}; builtFor = ''; limitsBuiltFor = ''; billingBuiltFor = '';
   if (!user) { $('billingNav').hidden = true; show('signin'); return; }
 
   if (!user.emailVerified) {
