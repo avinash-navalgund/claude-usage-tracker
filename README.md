@@ -32,4 +32,4 @@ The admin email appears in two places, and both must match:
 
 ## Notes
 - The Firebase config in `index.html` is safe to have in a public repo. Access is controlled by `firestore.rules`.
-- Anyone on the team list can fill in any account's row. Each entry records who saved it (`by`).
+- Each person can only change their own row, the one matching the email they signed in with. The admin can change any row. Each entry records who saved it (`by`).

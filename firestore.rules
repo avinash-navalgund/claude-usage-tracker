@@ -31,10 +31,16 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Each person may change only their own row; admins may change any row.
+    function ownsRow(memberEmail) {
+      return memberEmail == myEmail() || isAdmin();
+    }
+
     // Daily usage: days/{YYYY-MM-DD}/entries/{member email} = { used: 0-100, at, by }.
     match /days/{day}/entries/{memberEmail} {
       allow read: if isMember();
       allow create, update: if isMember()
+        && ownsRow(memberEmail)
         && exists(/databases/$(database)/documents/members/$(memberEmail))
         && request.resource.data.keys().hasOnly(['used', 'at', 'by'])
         && request.resource.data.used is int
@@ -42,7 +48,7 @@ service cloud.firestore {
         && request.resource.data.used <= 100
         && request.resource.data.at == request.time
         && request.resource.data.by == myEmail();
-      allow delete: if isMember();
+      allow delete: if isMember() && ownsRow(memberEmail);
     }
 
     // Everything else is closed.
