@@ -103,6 +103,10 @@ td.act{display:flex;gap:8px;align-items:center}
 .pfoot .reset{font-size:12px;color:var(--muted);opacity:.85}
 .minis{display:flex;gap:12px;margin-top:4px;flex-wrap:wrap}
 .mini{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--muted)}
+.mini .split{display:flex;flex-direction:column;line-height:1.25}
+.mini .vals{display:flex;gap:6px;font-size:10.5px}
+.mini .vals .u{color:var(--warn)}
+.mini .vals .l{color:var(--good)}
 .mring{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none}
 .mring > div{width:26px;height:26px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-size:9.5px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
 
@@ -568,10 +572,24 @@ function cycleUsed(id, from, to) {
   });
   return { total, count };
 }
+// New cycle: starts at 0% and fills as new values are entered.
 function miniRing(c, label) {
+  const ring = el('div', { className: 'mring' }, [el('div', { text: c.total + '%' })]);
+  ring.style.background = 'conic-gradient(' + usedTone(c.total) + ' ' + Math.min(100, c.total) * 3.6 + 'deg, #e9edf5 0)';
+  return el('div', { className: 'mini', title: label + ': ' + c.total + '% used' }, [ring, el('span', { className: 'split' }, [el('span', { text: label }), el('span', { className: 'vals' }, [el('b', { text: c.total + '% used' })])])]);
+}
+// Finished cycle: orange = used before the reset, green = what was left over (unused) at the reset.
+function splitRing(c, label) {
+  const u = Math.min(100, c.total), left = Math.max(0, 100 - c.total);
   const ring = el('div', { className: 'mring' }, [el('div', { text: c.count ? c.total + '%' : '–' })]);
-  ring.style.background = 'conic-gradient(' + (c.count ? usedTone(c.total) : '#d7dde8') + ' ' + (c.count ? Math.min(100, c.total) : 0) * 3.6 + 'deg, #e9edf5 0)';
-  return el('div', { className: 'mini', title: label + ': ' + (c.count ? c.total + '% used' : 'nothing logged') }, [ring, el('span', { text: label })]);
+  ring.style.background = c.count
+    ? 'conic-gradient(var(--warn) 0 ' + u * 3.6 + 'deg, var(--good) 0)'
+    : 'conic-gradient(#d7dde8 0deg, #e9edf5 0)';
+  const text = c.count
+    ? [el('b', { className: 'u', text: c.total + '% used' }), el('b', { className: 'l', text: left + '% spill over' })]
+    : [el('span', { text: 'nothing logged' })];
+  return el('div', { className: 'mini', title: label + ': ' + (c.count ? c.total + '% used, ' + left + '% spill over (unused)' : 'nothing logged') },
+    [ring, el('span', { className: 'split' }, [el('span', { text: label }), el('span', { className: 'vals' }, text)])]);
 }
 // Before / since-reset rings, shown once this week's reset time has passed.
 function resetMinis(id) {
@@ -579,7 +597,7 @@ function resetMinis(id) {
   if (S.weekOffset !== 0 || !r || r < new Date(weekDays(0)[0] + 'T00:00:00')) return null;
   const prev = cycleUsed(id, addDays(r, -7).getTime(), r.getTime());
   const cur = cycleUsed(id, r.getTime(), Infinity);
-  return el('div', { className: 'minis' }, [miniRing(prev, 'Before reset'), miniRing(cur, 'Since reset')]);
+  return el('div', { className: 'minis' }, [splitRing(prev, 'Before reset'), miniRing(cur, 'Since reset')]);
 }
 
 // Re-check the clock every 30 s: redraw when someone's reset time passes, reload on a new day.
