@@ -224,7 +224,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
           <button class="btn ghost" id="exportBtn" type="button">Export CSV</button>
         </div>
       </div>
-      <p class="muted">Each day, enter the % of your weekly Claude limit you used that day on your card (outlined in blue), Monday to Saturday, then press Save. Each day's box opens on that day. Saved days are locked; only the admin can change them. The ring shows <b>what's left this week</b>: 100% minus what you've used so far.</p>
+      <p class="muted">Each day, enter the % of your weekly Claude limit you used that day on your card (outlined in blue), Monday to Saturday, then press Save. Each day's box opens on that day. You can change your own saved days any time (today or earlier); other people's cards are view-only. The ring shows <b>what's left this week</b>: 100% minus what you've used so far.</p>
       <div class="cards" id="calBody"><p class="empty">Loading the team list…</p></div>
     </section>
   </div>
@@ -435,7 +435,7 @@ function buildCard(m) {
     const u = used(d, m.id);
     const future = d > TODAY;
     // People fill their own empty days (today or earlier) once; the admin can change any day.
-    const canEdit = !future && (S.isAdmin || (mine && u === null));
+    const canEdit = !future && (S.isAdmin || mine);
     const cell = el('div', { className: 'dcell' }, [
       el('span', { className: 'dlabel' + (d === TODAY ? ' today' : '') }, [
         el('b', { text: fmt(d, { weekday: 'short' }) }), el('span', { text: String(Number(d.slice(8))) })
@@ -456,7 +456,7 @@ function buildCard(m) {
       const a = afterUsed(d, m.id);
       cell.firstChild.after(el('span', { className: 'ab', text: 'before' }));
       cell.appendChild(el('span', { className: 'ab', text: 'after ' + resetTime }));
-      if (S.isAdmin || (mine && a === null)) {
+      if (S.isAdmin || mine) {
         const inp = el('input', { type: 'number', min: 0, max: 100, step: 1, inputMode: 'numeric', placeholder: '%', className: 'afterin',
           'aria-label': m.id + ' ' + fmt(d, { weekday: 'long' }) + ' percent used after the reset' });
         inp.dataset.day = d; inp.dataset.kind = 'after'; inp.dataset.orig = a === null ? '' : String(a); inp.value = inp.dataset.orig;
@@ -830,12 +830,12 @@ function saveRow(id) {
       notice('');
       // Mark inputs clean so the row redraws from the saved data.
       tr.querySelectorAll('input[data-day]').forEach(i => { i.dataset.orig = i.value.trim(); });
-      if (status) status.textContent = S.isAdmin ? 'Saved' : 'Saved – locked';
+      if (status) status.textContent = 'Saved';
     })
     .catch(e => {
       if (status) status.textContent = '';
       notice(e && e.code === 'permission-denied'
-        ? 'Not saved: you can fill only your own empty days. Ask the admin to change a saved day.'
+        ? 'Not saved: you can change only your own card.'
         : 'Could not save just now. Check your connection and press Save again.');
     })
     .finally(() => { if (btn) btn.disabled = false; renderToday(); renderStats(); });
