@@ -92,6 +92,12 @@ service cloud.firestore {
         && request.resource.data.by == myEmail();
     }
 
+    // Settings: config/sheet = { url, key } for reading live usage from the team Google Sheet.
+    match /config/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
     // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;

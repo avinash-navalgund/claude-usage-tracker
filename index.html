@@ -100,6 +100,7 @@ td.act{display:flex;gap:8px;align-items:center}
 .pfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px}
 .pfoot .used{font-size:13px;color:var(--muted)}
 .footinfo{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pfoot .auto{font-size:12px;font-weight:600}
 .pfoot .reset{font-size:12px;color:var(--muted);opacity:.85}
 .minis{display:flex;gap:12px;margin-top:4px;flex-wrap:wrap}
 .mini{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--muted)}
@@ -321,7 +322,7 @@ import {
   signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch, serverTimestamp, query, orderBy
+  getFirestore, collection, doc, getDoc, setDoc, deleteDoc, onSnapshot, writeBatch, serverTimestamp, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Firebase web-app config (Project settings → Your apps → Web app)
@@ -337,7 +338,7 @@ const firebaseConfig = {
 const ADMINS = ["avinash@classrootsedu.com"];
 
 const $ = id => document.getElementById(id);
-const S = { members: [], days: {}, after: {}, limits: {}, billing: {}, email: '', isAdmin: false, view: 'today', weekOffset: 0 };
+const S = { members: [], days: {}, after: {}, limits: {}, billing: {}, auto: {}, email: '', isAdmin: false, view: 'today', weekOffset: 0 };
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 let limitsBuiltFor = '';
 const TODAY = ymd(new Date());
@@ -481,7 +482,7 @@ function buildCard(m) {
   card.appendChild(el('div', { className: 'pbody' }, [week, gauge]));
 
   const usedLine = el('span', { className: 'used', text: shown ? 'Used this week: ' + w.total + '%' : 'Nothing logged yet' });
-  const foot = el('div', { className: 'pfoot' }, [el('div', { className: 'footinfo' }, [usedLine, el('span', { className: 'reset', text: shortResetText(S.limits[m.id]) }), resetMinis(m.id)])]);
+  const foot = el('div', { className: 'pfoot' }, [el('div', { className: 'footinfo' }, [usedLine, autoLine(m.id), el('span', { className: 'reset', text: shortResetText(S.limits[m.id]) }), resetMinis(m.id)])]);
   const right = el('div', { className: 'row' });
   const locked = !S.isAdmin && mine && !editable && w.count;
   right.appendChild(el('span', { className: 'saved' + (locked ? ' locked' : ''), text: locked ? 'Locked' : '' }));
@@ -618,6 +619,42 @@ function splitRing(c, label) {
   return el('div', { className: 'mini', title: label + ': ' + (c.count ? c.total + '% used, ' + left + '% spill over (unused)' : 'nothing logged') },
     [ring, el('span', { className: 'split' }, [el('span', { text: label }), el('span', { className: 'vals' }, text)])]);
 }
+// Live weekly limit use, as Claude Code's /usage reports it, read from the team Google Sheet.
+// The Sheet's address and read key sit in Firestore (config/sheet), readable only by team members.
+let autoTimer = null;
+async function loadAuto() {
+  try {
+    const cfg = (await getDoc(doc(db, 'config', 'sheet'))).data();
+    if (!cfg || !cfg.url || !cfg.key) return;
+    const res = await fetch(cfg.url + '?token=' + encodeURIComponent(cfg.key));
+    const data = await res.json();
+    const map = {};
+    (data.rows || []).forEach(r => { if (r.email) map[String(r.email).toLowerCase()] = r; });
+    S.auto = map;
+    renderToday();
+  } catch (e) { console.warn('auto usage', e); }
+}
+function autoLine(id) {
+  const a = S.auto[id];
+  if (!a || typeof a.week_used !== 'number') return null;
+  const used = Math.round(a.week_used), left = Math.max(0, 100 - used);
+  const bits = ['From Claude: ' + used + '% used · ' + left + '% left'];
+  if (a.week_resets) {
+    const r = new Date(a.week_resets);
+    bits.push((a.reset_passed ? 'reset ' : 'resets ') + r.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+      + ', ' + r.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }));
+  }
+  if (a.reported_at) {
+    const t = new Date(a.reported_at);
+    bits.push('updated ' + (ymd(t) === TODAY ? t.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+      : t.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })));
+  }
+  const span = el('span', { className: 'auto', text: bits.join(' · '),
+    title: 'Read automatically from Claude Code on ' + (a.machine || 'their computer') + '. Includes claude.ai chat use on the same account.' });
+  span.style.color = usedTone(used);
+  return span;
+}
+
 // Before / since-reset rings, shown once this week's reset time has passed.
 function resetMinis(id) {
   const r = lastReset(S.limits[id]);
@@ -948,7 +985,7 @@ function syncDayListeners() {
 
 onAuthStateChanged(auth, async user => {
   stopListeners();
-  S.members = []; S.days = {}; S.after = {}; S.limits = {}; S.billing = {}; builtFor = ''; limitsBuiltFor = ''; billingBuiltFor = '';
+  S.members = []; S.days = {}; S.after = {}; S.limits = {}; S.billing = {}; S.auto = {}; builtFor = ''; limitsBuiltFor = ''; billingBuiltFor = '';
   if (!user) { $('billingNav').hidden = true; show('signin'); return; }
 
   if (!user.emailVerified) {
@@ -1005,6 +1042,9 @@ onAuthStateChanged(auth, async user => {
   }
 
   syncDayListeners();
+  loadAuto();
+  clearInterval(autoTimer);
+  autoTimer = setInterval(loadAuto, 5 * 60 * 1000);
 });
 </script>
 </body>
