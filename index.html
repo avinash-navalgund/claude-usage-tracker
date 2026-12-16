@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Claude Usage Tracker</title>
+<title>Classroots Claude · Usage tracker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Michroma&display=swap">
 <style>
 /* Clean light theme. Layout: slim white header with segmented tabs, summary tiles,
    then one card per person with a Mon–Sat mini calendar and a "left this week" gauge. */
@@ -25,9 +25,12 @@ body{min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.5 var(--
 /* Header */
 .head{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
 .brand{display:flex;align-items:center;gap:12px;min-width:0}
-.logo{width:40px;height:40px;border-radius:10px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
-.logo svg{width:30px;height:30px}
-.brand h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.2px}
+.logo{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;flex:none;box-shadow:0 6px 16px rgba(91,92,255,.32)}
+.logo svg{width:44px;height:44px;display:block}
+.brandtext{display:flex;flex-direction:column;min-width:0;line-height:1.1}
+.brand h1{margin:0;font-family:'Michroma',var(--font);font-size:19px;font-weight:400;letter-spacing:0;white-space:nowrap}
+.brand h1 .grad{background:linear-gradient(90deg,#4f7cff,#8b3dff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand .tag{font-size:11px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);margin-top:3px}
 .nav{display:inline-flex;flex-wrap:wrap;gap:2px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:4px;max-width:100%}
 .nav button{background:transparent;border:none;color:var(--muted);font:600 14px var(--font);padding:8px 14px;border-radius:9px;cursor:pointer}
 .nav button:hover{color:var(--ink)}
@@ -99,6 +102,10 @@ td.act{display:flex;gap:8px;align-items:center}
 .over{font-size:11px;color:var(--bad);font-weight:700}
 .pfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px}
 .pfoot .used{font-size:13px;color:var(--muted)}
+.pcard.danger{border:2px solid var(--bad);background:#fff5f5;box-shadow:0 6px 18px rgba(220,38,38,.15)}
+.pcard.danger .pfoot .used{color:var(--bad);font-weight:800}
+.pcard.danger .glabel{color:var(--bad);font-weight:700}
+.dbadge{flex:none;font-size:11px;font-weight:800;color:#fff;background:var(--bad);border-radius:999px;padding:3px 9px;margin-left:6px}
 .footinfo{display:flex;flex-direction:column;gap:2px;min-width:0}
 .pfoot .auto{font-size:12px;font-weight:600}
 input.autofill,.dval.autofill{background:#eafaf1;border-color:#9ee0bd;color:#137a45}
@@ -160,17 +167,10 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
 <div class="wrap">
   <header class="head">
     <div class="brand">
-      <div class="logo" aria-hidden="true">
-        <svg width="44" height="44" viewBox="0 0 48 48">
-          <path d="M6 32a18 18 0 0 1 36 0" fill="none" stroke="#e6ecea" stroke-width="6" stroke-linecap="round"/>
-          <path d="M6 32a18 18 0 0 1 11-16.6" fill="none" stroke="#1f9d6b" stroke-width="6" stroke-linecap="round"/>
-          <path d="M17 15.4a18 18 0 0 1 14 0" fill="none" stroke="#e0931c" stroke-width="6" stroke-linecap="round"/>
-          <path d="M31 15.4A18 18 0 0 1 42 32" fill="none" stroke="#e2554f" stroke-width="6" stroke-linecap="round"/>
-          <path d="M24 32 L33 20" stroke="#1b2a27" stroke-width="3" stroke-linecap="round"/>
-          <circle cx="24" cy="32" r="3.5" fill="#1b2a27"/>
-        </svg>
+      <div class="brandtext">
+        <h1>Classroots <span class="grad">Claude</span></h1>
+        <span class="tag">Usage tracker</span>
       </div>
-      <h1>Claude Usage Tracker</h1>
     </div>
     <nav class="nav" id="nav" hidden aria-label="Sections">
       <button type="button" data-view="today" aria-current="page">This week</button>
@@ -257,7 +257,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700}
     <section class="card">
       <div class="card-head">
         <h2>Each person's consumption</h2>
-        <div class="legend"><i style="background:var(--good)"></i>under 50%<i style="background:var(--warn)"></i>50–80%<i style="background:var(--bad)"></i>over 80%<i style="background:#d7dde8"></i>not logged</div>
+        <div class="legend"><i style="background:var(--good)"></i>under 60%<i style="background:var(--warn)"></i>60–79%<i style="background:var(--bad)"></i>80% and over<i style="background:#d7dde8"></i>not logged</div>
       </div>
       <p class="muted">Each ring shows how much of the weekly limit that account used, Monday to Saturday. Accounts with the most left come first.</p>
       <div class="rings" id="dashRings"></div>
@@ -407,7 +407,7 @@ function weekUsed(id) {
   return { total: vals.reduce((a, b) => a + b, 0), count: vals.length };
 }
 // Colour for "how much is left": lots left = green, getting low = amber, almost gone = red.
-function leftTone(left) { return left > 50 ? 'var(--good)' : left > 20 ? 'var(--warn)' : 'var(--bad)'; }
+function leftTone(left) { return usedTone(100 - left); }
 
 function renderStats() {
   const ms = S.members;
@@ -492,6 +492,12 @@ function buildCard(m) {
   card.appendChild(el('div', { className: 'pbody' }, [week, gauge]));
 
   const usedLine = el('span', { className: 'used', text: shown ? 'Used this week: ' + w.total + '%' : 'Nothing logged yet' });
+  // 80% or more used before the weekly reset: the whole card turns red.
+  if (shown && w.total >= 80) {
+    card.classList.add('danger');
+    const head = card.querySelector('.ptop');
+    if (head) head.appendChild(el('span', { className: 'dbadge', text: w.total >= 100 ? 'Limit reached' : '80%+ used' }));
+  }
   const foot = el('div', { className: 'pfoot' }, [el('div', { className: 'footinfo' }, [usedLine, autoLine(m.id), el('span', { className: 'reset', text: shortResetText(S.limits[m.id]) }), resetMinis(m.id)])]);
   const right = el('div', { className: 'row' });
   const locked = !S.isAdmin && mine && !editable && w.count;
@@ -758,7 +764,8 @@ function saveLimit(id, day, time, btn, status) {
 }
 
 // Colour for "how much is used".
-function usedTone(u) { return u <= 50 ? 'var(--good)' : u <= 80 ? 'var(--warn)' : 'var(--bad)'; }
+// Used: under 60% green, 60–79% orange, 80% and over red.
+function usedTone(u) { return u < 60 ? 'var(--good)' : u < 80 ? 'var(--warn)' : 'var(--bad)'; }
 function ringFill(ring, pct, color) {
   ring.style.background = 'conic-gradient(' + color + ' ' + Math.min(100, pct) * 3.6 + 'deg, #e9edf5 0)';
 }

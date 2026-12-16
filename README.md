@@ -1,4 +1,4 @@
-# Claude Usage Tracker
+# Classroots Claude (usage tracker)
 
 A one-page site, hosted on GitHub Pages, where each team member logs the percentage of their Claude usage limit already used today. Data is stored in Firebase (Firestore), and sign-in is through Firebase Authentication.
 
