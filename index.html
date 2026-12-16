@@ -101,6 +101,7 @@ td.act{display:flex;gap:8px;align-items:center}
 .pfoot .used{font-size:13px;color:var(--muted)}
 .footinfo{display:flex;flex-direction:column;gap:2px;min-width:0}
 .pfoot .auto{font-size:12px;font-weight:600}
+input.autofill,.dval.autofill{background:#eafaf1;border-color:#9ee0bd;color:#137a45}
 .pfoot .reset{font-size:12px;color:var(--muted);opacity:.85}
 .minis{display:flex;gap:12px;margin-top:4px;flex-wrap:wrap}
 .mini{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--muted)}
@@ -366,7 +367,11 @@ function el(tag, props, kids) {
   (kids || []).forEach(c => c && e.appendChild(c));
   return e;
 }
-function used(day, id) { const v = S.days[day] && S.days[day][id]; return typeof v === 'number' ? v : null; }
+function manualUsed(day, id) { const v = S.days[day] && S.days[day][id]; return typeof v === 'number' ? v : null; }
+// A typed value wins; otherwise the day's % reported automatically by Claude Code (via the team Sheet).
+function autoUsed(day, id) { const a = S.auto[id], v = a && a.days && a.days[day]; return typeof v === 'number' ? Math.round(v) : null; }
+function isAuto(day, id) { return manualUsed(day, id) === null && autoUsed(day, id) !== null; }
+function used(day, id) { const v = manualUsed(day, id); return v !== null ? v : autoUsed(day, id); }
 function afterUsed(day, id) { const v = S.after[day] && S.after[day][id]; return typeof v === 'number' ? v : null; }
 function notice(msg) { $('notice').textContent = msg || ''; $('notice').hidden = !msg; }
 function normEmail(s) { return String(s || '').trim().toLowerCase(); }
@@ -447,10 +452,12 @@ function buildCard(m) {
         'aria-label': m.id + ' ' + fmt(d, { weekday: 'long' }) + ' percent used' });
       inp.dataset.day = d; inp.dataset.orig = u === null ? '' : String(u); inp.value = inp.dataset.orig;
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') saveRow(m.id); });
+      if (isAuto(d, m.id)) { inp.classList.add('autofill'); inp.title = 'Filled in automatically from Claude. Type a number to replace it.'; }
       cell.appendChild(inp); editable++;
     } else {
-      cell.appendChild(el('div', { className: 'dval' + (future ? ' future' : ''), text: u === null ? '–' : u + '%',
-        title: u !== null && mine ? 'Saved. Ask the admin to change it.' : '' }));
+      const auto = isAuto(d, m.id);
+      cell.appendChild(el('div', { className: 'dval' + (future ? ' future' : '') + (auto ? ' autofill' : ''), text: u === null ? '–' : u + '%',
+        title: auto ? 'Filled in automatically from Claude' : u !== null && mine ? 'Saved. Ask the admin to change it.' : '' }));
     }
     // Reset day: a second box for usage after the reset time (counts in the new cycle).
     if (d === afterDay) {
@@ -591,6 +598,8 @@ function cycleSum(id, start) {
 }
 // What the card's big ring counts: the current reset cycle when a reset day is set, otherwise Mon–Sat.
 function currentUsed(id) {
+  const a = S.auto[id];
+  if (S.weekOffset === 0 && a && typeof a.week_used === 'number') return { total: Math.round(a.week_used), count: 1, cycle: true, auto: true };
   const r = S.weekOffset === 0 ? lastReset(S.limits[id]) : null;
   return r ? Object.assign(cycleSum(id, r), { cycle: true }) : weekUsed(id);
 }
@@ -631,8 +640,21 @@ async function loadAuto() {
     const map = {};
     (data.rows || []).forEach(r => { if (r.email) map[String(r.email).toLowerCase()] = r; });
     S.auto = map;
-    renderToday();
+    mergeLimits();
+    renderToday(); renderStats(); renderDashboard(); renderLimits();
   } catch (e) { console.warn('auto usage', e); }
+}
+// Reset day and time: what the person set on the Weekly limit tab, else what Claude reports.
+function mergeLimits() {
+  const m = Object.assign({}, S.fsLimits || {});
+  for (const id in S.auto) {
+    const a = S.auto[id];
+    if (m[id] || !a.week_resets) continue;
+    const r = new Date(a.week_resets);
+    if (isNaN(r)) continue;
+    m[id] = { day: WEEKDAYS[(r.getDay() + 6) % 7], time: String(r.getHours()).padStart(2, '0') + ':' + String(r.getMinutes()).padStart(2, '0'), auto: true };
+  }
+  S.limits = m;
 }
 function autoLine(id) {
   const a = S.auto[id];
@@ -695,7 +717,7 @@ function renderLimits() {
   body.replaceChildren(...sorted.map(m => {
     const lim = S.limits[m.id] || null;
     const mine = m.id === S.email;
-    const canEdit = S.isAdmin || (mine && !lim);
+    const canEdit = S.isAdmin || (mine && !(S.fsLimits || {})[m.id]);
     const sel = el('select', { 'aria-label': 'Weekly reset day for ' + m.id }, [
       el('option', { value: '', text: '–' }), ...WEEKDAYS.map(d => el('option', { value: d, text: d }))
     ]);
@@ -985,7 +1007,7 @@ function syncDayListeners() {
 
 onAuthStateChanged(auth, async user => {
   stopListeners();
-  S.members = []; S.days = {}; S.after = {}; S.limits = {}; S.billing = {}; S.auto = {}; builtFor = ''; limitsBuiltFor = ''; billingBuiltFor = '';
+  S.members = []; S.days = {}; S.after = {}; S.limits = {}; S.fsLimits = {}; S.billing = {}; S.auto = {}; builtFor = ''; limitsBuiltFor = ''; billingBuiltFor = '';
   if (!user) { $('billingNav').hidden = true; show('signin'); return; }
 
   if (!user.emailVerified) {
@@ -1027,7 +1049,8 @@ onAuthStateChanged(auth, async user => {
   unsubs.push(onSnapshot(collection(db, 'limits'), snap => {
     const map = {};
     snap.docs.forEach(d => { const v = d.data(); if (WEEKDAYS.includes(v.day)) map[d.id] = { day: v.day, time: v.time || '' }; });
-    S.limits = map;
+    S.fsLimits = map;
+    mergeLimits();
     renderLimits();
     renderToday();
   }, () => {}));
