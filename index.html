@@ -506,7 +506,7 @@ function buildCard(m) {
     const label = w.total >= 100 ? 'Limit reached' : band === 'danger' ? '80%+ used' : band === 'caution' ? '60%+ used' : 'On track';
     if (head) head.appendChild(el('span', { className: 'dbadge', text: label }));
   }
-  const foot = el('div', { className: 'pfoot' }, [el('div', { className: 'footinfo' }, [usedLine, autoLine(m.id), el('span', { className: 'reset', text: shortResetText(S.limits[m.id]) }), resetMinis(m.id)])]);
+  const foot = el('div', { className: 'pfoot' }, [el('div', { className: 'footinfo' }, [usedLine, autoLine(m.id), resetMinis(m.id)])]);
   const right = el('div', { className: 'row' });
   const locked = !S.isAdmin && mine && !editable && w.count;
   right.appendChild(el('span', { className: 'saved' + (locked ? ' locked' : ''), text: locked ? 'Locked' : '' }));
