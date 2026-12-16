@@ -644,12 +644,12 @@ async function loadAuto() {
     renderToday(); renderStats(); renderDashboard(); renderLimits();
   } catch (e) { console.warn('auto usage', e); }
 }
-// Reset day and time: what the person set on the Weekly limit tab, else what Claude reports.
+// Reset day and time: what Claude reports (it knows the real reset), else what was set on the Weekly limit tab.
 function mergeLimits() {
   const m = Object.assign({}, S.fsLimits || {});
   for (const id in S.auto) {
     const a = S.auto[id];
-    if (m[id] || !a.week_resets) continue;
+    if (!a.week_resets) continue;
     const r = new Date(a.week_resets);
     if (isNaN(r)) continue;
     m[id] = { day: WEEKDAYS[(r.getDay() + 6) % 7], time: String(r.getHours()).padStart(2, '0') + ':' + String(r.getMinutes()).padStart(2, '0'), auto: true };
