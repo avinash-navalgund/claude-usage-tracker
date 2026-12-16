@@ -369,10 +369,12 @@ function el(tag, props, kids) {
 }
 function manualUsed(day, id) { const v = S.days[day] && S.days[day][id]; return typeof v === 'number' ? v : null; }
 // A typed value wins; otherwise the day's % reported automatically by Claude Code (via the team Sheet).
-function autoUsed(day, id) { const a = S.auto[id], v = a && a.days && a.days[day]; return typeof v === 'number' ? Math.round(v) : null; }
+function autoRaw(day, id) { const a = S.auto[id], v = a && a.days && a.days[day]; return typeof v === 'number' ? Math.round(v) : null; }
+function autoUsed(day, id) { return afterBoxDay(id) === day ? null : autoRaw(day, id); }
 function isAuto(day, id) { return manualUsed(day, id) === null && autoUsed(day, id) !== null; }
 function used(day, id) { const v = manualUsed(day, id); return v !== null ? v : autoUsed(day, id); }
-function afterUsed(day, id) { const v = S.after[day] && S.after[day][id]; return typeof v === 'number' ? v : null; }
+function manualAfter(day, id) { const v = S.after[day] && S.after[day][id]; return typeof v === 'number' ? v : null; }
+function afterUsed(day, id) { const v = manualAfter(day, id); return v !== null ? v : afterBoxDay(id) === day ? autoRaw(day, id) : null; }
 function notice(msg) { $('notice').textContent = msg || ''; $('notice').hidden = !msg; }
 function normEmail(s) { return String(s || '').trim().toLowerCase(); }
 function validEmail(s) { return /^[^\s@\/]+@[^\s@\/]+\.[^\s@\/]+$/.test(s); }
@@ -468,10 +470,11 @@ function buildCard(m) {
         const inp = el('input', { type: 'number', min: 0, max: 100, step: 1, inputMode: 'numeric', placeholder: '%', className: 'afterin',
           'aria-label': m.id + ' ' + fmt(d, { weekday: 'long' }) + ' percent used after the reset' });
         inp.dataset.day = d; inp.dataset.kind = 'after'; inp.dataset.orig = a === null ? '' : String(a); inp.value = inp.dataset.orig;
+        if (manualAfter(d, m.id) === null && a !== null) { inp.classList.add('autofill'); inp.title = 'Filled in automatically from Claude. Type a number to replace it.'; }
         inp.addEventListener('keydown', e => { if (e.key === 'Enter') saveRow(m.id); });
         cell.appendChild(inp); editable++;
       } else {
-        cell.appendChild(el('div', { className: 'dval afterval', text: a === null ? '–' : a + '%' }));
+        cell.appendChild(el('div', { className: 'dval afterval' + (manualAfter(d, m.id) === null && a !== null ? ' autofill' : ''), text: a === null ? '–' : a + '%' }));
       }
     }
     week.appendChild(cell);
