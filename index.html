@@ -102,10 +102,16 @@ td.act{display:flex;gap:8px;align-items:center}
 .over{font-size:11px;color:var(--bad);font-weight:700}
 .pfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px}
 .pfoot .used{font-size:13px;color:var(--muted)}
+.pcard.okay{border:2px solid #86d9a8;background:#f3fbf6}
+.pcard.caution{border:2px solid #f3b766;background:#fff8ee;box-shadow:0 6px 18px rgba(217,119,6,.12)}
 .pcard.danger{border:2px solid var(--bad);background:#fff5f5;box-shadow:0 6px 18px rgba(220,38,38,.15)}
-.pcard.danger .pfoot .used{color:var(--bad);font-weight:800}
-.pcard.danger .glabel{color:var(--bad);font-weight:700}
-.dbadge{flex:none;font-size:11px;font-weight:800;color:#fff;background:var(--bad);border-radius:999px;padding:3px 9px;margin-left:6px}
+.pcard.okay .pfoot .used,.pcard.okay .glabel{color:var(--good);font-weight:700}
+.pcard.caution .pfoot .used,.pcard.caution .glabel{color:var(--warn);font-weight:700}
+.pcard.danger .pfoot .used,.pcard.danger .glabel{color:var(--bad);font-weight:800}
+.dbadge{flex:none;font-size:11px;font-weight:800;color:#fff;border-radius:999px;padding:3px 9px;margin-left:6px}
+.pcard.okay .dbadge{background:var(--good)}
+.pcard.caution .dbadge{background:var(--warn)}
+.pcard.danger .dbadge{background:var(--bad)}
 .footinfo{display:flex;flex-direction:column;gap:2px;min-width:0}
 .pfoot .auto{font-size:12px;font-weight:600}
 input.autofill,.dval.autofill{background:#eafaf1;border-color:#9ee0bd;color:#137a45}
@@ -492,11 +498,13 @@ function buildCard(m) {
   card.appendChild(el('div', { className: 'pbody' }, [week, gauge]));
 
   const usedLine = el('span', { className: 'used', text: shown ? 'Used this week: ' + w.total + '%' : 'Nothing logged yet' });
-  // 80% or more used before the weekly reset: the whole card turns red.
-  if (shown && w.total >= 80) {
-    card.classList.add('danger');
+  // The whole card is tinted by use before the weekly reset: under 60% green, 60–79% orange, 80%+ red.
+  if (shown) {
+    const band = w.total >= 80 ? 'danger' : w.total >= 60 ? 'caution' : 'okay';
+    card.classList.add(band);
     const head = card.querySelector('.ptop');
-    if (head) head.appendChild(el('span', { className: 'dbadge', text: w.total >= 100 ? 'Limit reached' : '80%+ used' }));
+    const label = w.total >= 100 ? 'Limit reached' : band === 'danger' ? '80%+ used' : band === 'caution' ? '60%+ used' : 'On track';
+    if (head) head.appendChild(el('span', { className: 'dbadge', text: label }));
   }
   const foot = el('div', { className: 'pfoot' }, [el('div', { className: 'footinfo' }, [usedLine, autoLine(m.id), el('span', { className: 'reset', text: shortResetText(S.limits[m.id]) }), resetMinis(m.id)])]);
   const right = el('div', { className: 'row' });
