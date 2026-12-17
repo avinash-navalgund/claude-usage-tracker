@@ -648,6 +648,15 @@ function splitRing(c, label) {
 // Live weekly limit use, as Claude Code's /usage reports it, read from the team Google Sheet.
 // The Sheet's address and read key sit in Firestore (config/sheet), readable only by team members.
 let autoTimer = null;
+// The last Sheet reading is kept in this browser so cards fill in at once on the next visit,
+// then the fresh reading replaces it. Kept per signed-in email and cleared on sign-out.
+const AUTO_CACHE = 'classroots-claude-auto-v1';
+function useCachedAuto() {
+  try {
+    const c = JSON.parse(localStorage.getItem(AUTO_CACHE) || 'null');
+    if (c && c.by === S.email && c.map) { S.auto = c.map; mergeLimits(); }
+  } catch (e) {}
+}
 async function loadAuto() {
   try {
     const cfg = (await getDoc(doc(db, 'config', 'sheet'))).data();
@@ -657,6 +666,7 @@ async function loadAuto() {
     const map = {};
     (data.rows || []).forEach(r => { if (r.email) map[String(r.email).toLowerCase()] = r; });
     S.auto = map;
+    try { localStorage.setItem(AUTO_CACHE, JSON.stringify({ by: S.email, map })); } catch (e) {}
     mergeLimits();
     renderToday(); renderStats(); renderDashboard(); renderLimits();
   } catch (e) { console.warn('auto usage', e); }
@@ -1026,7 +1036,7 @@ function syncDayListeners() {
 onAuthStateChanged(auth, async user => {
   stopListeners();
   S.members = []; S.days = {}; S.after = {}; S.limits = {}; S.fsLimits = {}; S.billing = {}; S.auto = {}; builtFor = ''; limitsBuiltFor = ''; billingBuiltFor = '';
-  if (!user) { $('billingNav').hidden = true; show('signin'); return; }
+  if (!user) { try { localStorage.removeItem(AUTO_CACHE); } catch (e) {} $('billingNav').hidden = true; show('signin'); return; }
 
   if (!user.emailVerified) {
     show('signin');
@@ -1043,6 +1053,7 @@ onAuthStateChanged(auth, async user => {
   if (!S.isAdmin && S.view === 'billing') S.view = 'today';
   notice('');
   show(S.view || 'today');
+  useCachedAuto();
   renderAll();
 
   unsubs.push(onSnapshot(query(collection(db, 'members'), orderBy('order')), snap => {
